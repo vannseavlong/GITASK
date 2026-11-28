@@ -43,6 +43,8 @@ function unquote(raw: string): string {
 
 const SUBTASK_SECTION = /^sub-?tasks\b/i;
 const FIELD_TAIL = /\s+#([a-z][a-z0-9-]*):([a-z0-9][a-z0-9-]*)$/;
+// Reserved since sprints, but a team may have had a field of this name: its sub-task tokens still parse as before.
+const FORMER_FIELD_KEYS = ["sprint", "estimate"];
 const TOKEN_TAIL = /\s+([@#])([A-Za-z0-9_](?:[\w.-]*\w)?)$/;
 
 /**
@@ -57,7 +59,7 @@ export function splitTokens(raw: string): { text: string; assignee?: string; lan
   const values = new Map<string, string[]>();
   for (;;) {
     const f = FIELD_TAIL.exec(text);
-    if (f && isFieldKey(f[1]) && isFieldValueId(f[2]) && text.slice(0, f.index).trimEnd()) {
+    if (f && (isFieldKey(f[1]) || FORMER_FIELD_KEYS.includes(f[1])) && isFieldValueId(f[2]) && text.slice(0, f.index).trimEnd()) {
       const list = values.get(f[1]) ?? [];
       if (!list.includes(f[2])) list.unshift(f[2]); // tokens are read from the end; keep file order
       values.set(f[1], list);
@@ -143,15 +145,20 @@ export function parseDependsOn(text: string | undefined, known: ReadonlySet<stri
   return [...new Set(ids)];
 }
 
-/**
- * Parse one task file in the My-Agent-SetUp format.
- * `knownIds` are the ids of every task on the board; without it `dependsOn` is empty.
- */
-export function parseTask(path: string, column: string, content: string, knownIds: ReadonlySet<string> = new Set()): Task {
-  const id = path.replace(/^.*[\\/]/, "").replace(/\.md$/, "");
+/** `S<n>` as written in a `Sprint` header and in a sprint file name. */
+export const SPRINT_ID = /^S[1-9]\d{0,5}$/;
+
+/** A number >= 0 with at most 2 decimals (estimate, capacity), otherwise undefined. */
+export function parseAmount(text: string | undefined): number | undefined {
+  const v = text?.trim() ?? "";
+  return /^\d{1,6}(\.\d{1,2})?$/.test(v) ? Number(v) : undefined;
+}
+
+/** The first `#` title and the `- **Key:** value` lines above the first `##` section (plus frontmatter). */
+export function parseHeader(content: string): { title?: string; fields: Record<string, string> } {
   const fm = parseFrontmatter(content);
   const lines = content.split(/\r?\n/).slice(fm ? fm.end + 1 : 0);
-  const title = lines.find((l) => /^#\s+/.test(l))?.replace(/^#\s+/, "").trim() || id;
+  const title = lines.find((l) => /^#\s+/.test(l))?.replace(/^#\s+/, "").trim() || undefined;
 
   const fields: Record<string, string> = {};
   for (const line of lines) {
@@ -160,6 +167,18 @@ export function parseTask(path: string, column: string, content: string, knownId
     if (m) fields[m[1].trim().toLowerCase()] = m[2].trim();
   }
   for (const [k, v] of Object.entries(fm?.fields ?? {})) if (!(k in fields)) fields[k] = v; // bullet header wins
+  return { title, fields };
+}
+
+/**
+ * Parse one task file in the My-Agent-SetUp format.
+ * `knownIds` are the ids of every task on the board; without it `dependsOn` is empty.
+ */
+export function parseTask(path: string, column: string, content: string, knownIds: ReadonlySet<string> = new Set()): Task {
+  const id = path.replace(/^.*[\\/]/, "").replace(/\.md$/, "");
+  const header = parseHeader(content);
+  const title = header.title ?? id;
+  const { fields } = header;
 
   const claimed = fields["claimed by"];
   const tier = fields["tier"]?.match(/T[0-3]/)?.[0];
@@ -178,6 +197,8 @@ export function parseTask(path: string, column: string, content: string, knownId
     subtasks,
     progress: progressOf(subtasks),
     due: parseDue(fields["due"]),
+    sprint: SPRINT_ID.test(fields["sprint"] ?? "") ? fields["sprint"] : undefined,
+    estimate: parseAmount(fields["estimate"]),
     dependsOn: parseDependsOn(fields["depends on"], knownIds, id),
   };
 }

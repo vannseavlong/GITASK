@@ -43,6 +43,10 @@ export interface Task {
   progress: Progress;
   /** `YYYY-MM-DD` from the optional `Due` field; undefined when missing or not a real date. */
   due?: string;
+  /** Sprint id like `S7` from the `Sprint` header; undefined means backlog. Not checked against the sprint files. */
+  sprint?: string;
+  /** Size from the `Estimate` header: a number >= 0 with at most 2 decimals. */
+  estimate?: number;
   /** Ids of existing tasks named in `Depends on`. */
   dependsOn: string[];
   /** Values of configured fields from the header (`- **Platform:** app, admin-portal`), by field key. Set by `loadBoard` only when fields are configured. */
@@ -107,6 +111,47 @@ export interface BoardConfig {
   fields: FieldDef[];
 }
 
+/** The `sprint` block of `Tasks/gitask.json`; every field has a default. */
+export interface SprintConfig {
+  /** 1 to 60. */
+  lengthDays: number;
+  estimate: "points" | "hours" | "none";
+  /** Column folders that count as done; only existing ones. */
+  doneColumns: string[];
+  /** Default for unfinished work when a sprint closes. */
+  unfinished: "backlog" | "next";
+  /** Column a carried-over task is moved to; `null` keeps its status. */
+  resetStatus: string | null;
+}
+
+export type SprintState = "planned" | "active" | "closed";
+
+/** One `Tasks/_sprints/S<n>.md` file. */
+export interface Sprint {
+  /** `S<n>`, from the file name. */
+  id: string;
+  name: string;
+  /** Absolute path to the sprint file. */
+  path: string;
+  state: SprintState;
+  /** `YYYY-MM-DD`. */
+  start?: string;
+  /** `YYYY-MM-DD`. */
+  end?: string;
+  goal?: string;
+  capacity?: number;
+}
+
+export interface SprintData {
+  config: SprintConfig;
+  /** By sprint number, lowest first. */
+  list: Sprint[];
+  /** Id of the active sprint. */
+  active?: string;
+  /** Problems found while reading, for a host to show. */
+  warnings?: string[];
+}
+
 export interface Board {
   /** Absolute path to the tasks directory. */
   dir: string;
@@ -114,4 +159,6 @@ export interface Board {
   project?: Project;
   /** Present only when at least one field is configured, so a board without the block looks as before. */
   config?: BoardConfig;
+  /** Present only when `gitask.json` has a `sprint` block. */
+  sprints?: SprintData;
 }

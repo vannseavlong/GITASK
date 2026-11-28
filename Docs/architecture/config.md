@@ -10,6 +10,7 @@ One JSON file in the Tasks folder holds board settings. Code: `packages/core/src
 | `project` | title, subtitle, logo, header layout | below |
 | `fields` | team-defined pick-lists such as Platform | [below](#fields) |
 | `defaultView` | view the board opens on when the user has none remembered: `overview` `board` `list` `timeline` | [below](#defaultview) |
+| `sprint` | turns sprints on and sets how they work | [below](#sprint) |
 
 ## `project`
 
@@ -79,3 +80,20 @@ At most 8 fields and 30 values per field; the rest are ignored. **Reading** (`pa
 **Filtering** (`filterByFields`, `taskMatchesFields`, `subtaskMatchesFields`): a selection `{ platform: ["app"] }` keeps a task when, for every selected field, its own value or the value of any of its sub-tasks is one of the selected ids (AND across fields, OR within one). A field with nothing selected is not filtered.
 
 **CLI** (`packages/cli/src/commands.ts`): `gitask fields`, `gitask field set`, `gitask subtask field`, `subtask add --field`, and `--field key=id[,id]` on `board` and `report` (`fieldSelection` checks the key and every id against the config before anything is read or written, then `filterByFields` or the core writers run). The grouping of reports by a field (`--by`) is not built.
+
+## `sprint`
+
+```json
+{ "sprint": { "lengthDays": 14, "estimate": "points", "doneColumns": ["5-done", "6-deploy"],
+  "unfinished": "backlog", "resetStatus": "2-todo" } }
+```
+
+| Key | Rule | Default |
+|---|---|---|
+| `lengthDays` | integer 1 to 60 | `14` |
+| `estimate` | `points` `hours` `none` | `points` |
+| `doneColumns` | existing column folders; unknown names are dropped | `5-done`, `6-deploy`, those that exist |
+| `unfinished` | `backlog` `next`: where unfinished work goes at close | `backlog` |
+| `resetStatus` | existing column, not a done one, that a carried-over task moves to, or `null` to keep its status | `2-todo`, else `null` |
+
+Without a `sprint` object sprints are off: `_sprints/` is not read and `Board.sprints` is absent (the [task headers](sprints.md#task-headers) are still parsed, so a host shows them only when `Board.sprints` is present). `"sprint": {}` turns sprints on with the defaults. **Reading** (`parseSprintConfig`, `readSprintConfig(dir, columns)`): each key is checked alone and falls back to its default; a missing, malformed or symlinked file means off. Edit the file by hand. Sprint files and task headers: [sprints.md](sprints.md).

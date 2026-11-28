@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-28 · [Core] feat: read sprints from the Tasks folder
+- Owner: SNLRLONG
+- Task: Core-sprint-model (T-0091) · Branch/PR: feat/sprint-model
+- What changed: a `sprint` block in `Tasks/gitask.json`, sprint files in `Tasks/_sprints/S<n>.md` and the `Sprint` / `Estimate` task headers are read into the board payload. Read only; no screen or command uses it yet. `sprint` and `estimate` are now reserved, so a custom field with either key is dropped. Docs: new `sprints.md`, `config.md`.
+- Needs: none
+
 ## 2026-11-12 · [Cross] feat: view commands, team default view, root version follows releases
 - Owner: SNLRLONG
 - Task: Ext-view-commands (T-0089), Ext-default-view (T-0090), Ops-bump-root-version (T-0002) · Branch/PR: feat/view-commands, feat/default-view, chore/bump-root-version (integration/small-wins)
