@@ -73,7 +73,7 @@ export function OverviewView({ board, full, ui, update, openTask }: ViewProps) {
   }), [board, full.activity, today]);
   const allMap = ui.overview?.all ?? {};
   const toggle = (id: string) => update({ overview: { ...ui.overview, all: { ...allMap, [id]: !allMap[id] } } });
-  if (o.total === 0) return <div className="p-3 py-6 opacity-70">No tasks yet.</div>;
+  if (o.total === 0) return <div className="p-3 py-6 opacity-70">{full.columns.every((c) => c.tasks.length === 0) ? "No tasks yet." : "No tasks match the current filters."}</div>;
   const colorOf = new Map(board.columns.map((c) => [c.id, c.color]));
   const lists = [
     { id: "overdue", title: "Overdue", items: o.overdue, none: "Nothing is overdue.", detail: (i: Item) => `due ${i.date}, ${plural(i.days ?? 0, "day")} late` },

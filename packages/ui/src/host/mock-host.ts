@@ -80,9 +80,24 @@ function mockProject(): BoardData["project"] {
   };
 }
 
+function mockSprints(board: BoardData): void {
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  board.sprints = {
+    config: { lengthDays: 14, estimate: "points", doneColumns: ["5-done"], unfinished: "backlog", resetStatus: "2-todo" },
+    list: [
+      { id: "S1", name: "Sprint 1", path: "/fixture/Tasks/_sprints/S1.md", state: "closed", start: day(-19), end: day(-6) },
+      { id: "S2", name: "Sprint 2", path: "/fixture/Tasks/_sprints/S2.md", state: "active", start: day(-5), end: day(8), goal: "Ship sprint planning", capacity: 20 },
+    ],
+    active: "S2",
+  };
+  const pick: Record<string, [string, number]> = { "Core-people": ["S2", 5], "CLI-serve": ["S2", 3], "Ext-ui-foundation": ["S2", 8], "Ext-tab-icon": ["S2", 2] };
+  for (const t of board.columns.flatMap((c) => c.tasks)) if (pick[t.id]) [t.sprint, t.estimate] = pick[t.id];
+}
+
 export function createMockHost(): Host {
   const board: BoardData = structuredClone(FIXTURE);
   board.project = mockProject();
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("sprint")) mockSprints(board);
   const subs = new Set<(b: BoardData) => void>();
   const msgSubs = new Set<Parameters<Host["onMessage"]>[0]>();
   const find = (path: string) => board.columns.flatMap((c) => c.tasks).find((t) => t.path === path);

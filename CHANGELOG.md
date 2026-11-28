@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-28 · [Ext] feat: sprint switcher and progress strip
+- Owner: SNLRLONG
+- Task: Ext-sprint-scope (T-0093) · Branch/PR: feat/sprint-scope
+- What changed: with sprints on, a switcher (Active sprint, a chosen sprint, Backlog, All) scopes every view, a strip shows goal, days left and progress, and cards, list rows and the task detail show sprint and estimate. Docs: `requirements/sprints.md`, `ui.md`.
+- Needs: a check in a real VS Code webview
+
 ## 2026-11-28 · [Core] feat: create, start and close sprints
 - Owner: SNLRLONG
 - Task: Core-sprint-ops (T-0092) · Branch/PR: feat/sprint-ops

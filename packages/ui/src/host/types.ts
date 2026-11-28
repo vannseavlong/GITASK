@@ -14,6 +14,8 @@ export interface UiState {
   filter?: string;
   hiddenStatuses?: string[];
   range?: { from?: string; to?: string; field?: string };
+  /** `active`, `all`, `backlog` or a sprint id; unset means the active sprint when there is one. */
+  sprintScope?: string;
   /** Selected person ids in the People filter (`UNASSIGNED` for tasks without an owner). */
   people?: string[];
   /** Selected value ids per configured field key (AND across fields, OR within one). */
