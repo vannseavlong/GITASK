@@ -1,6 +1,6 @@
 # Sprints
 
-Sprints are plain files in the Tasks folder. They are on only when `Tasks/gitask.json` has a `sprint` block ([config.md](config.md#sprint)). Code: `packages/core/src/sprints.ts` (reading), `sprint-ops.ts` (every write). No host or CLI command calls the writes yet.
+Sprints are plain files in the Tasks folder. They are on only when `Tasks/gitask.json` has a `sprint` block ([config.md](config.md#sprint)). Code: `packages/core/src/sprints.ts` (reading), `sprint-ops.ts` (every write). Callers: the CLI (`packages/cli/src/sprint-cmd.ts`) and both board hosts (`packages/vscode/src/sprint-host.ts`).
 
 ## Sprint file: `Tasks/_sprints/S<n>.md`
 

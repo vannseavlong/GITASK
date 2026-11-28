@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-28 · [Ext] feat: plan and start a sprint from the board
+- Owner: SNLRLONG
+- Task: Ext-sprint-planning (T-0095) · Branch/PR: feat/sprint-planning
+- What changed: a Sprint tab (backlog beside the sprint, add/remove by button or drag, inline estimates, capacity bar, new/edit/start sprint), a Sprint picker in the new task form, `GITASK: Show Sprint` (`Ctrl+Alt+G` then `S`), and a `gitask.json` change now refreshes the VS Code board. Docs: `requirements/sprints.md`, `ui.md`, extension README.
+- Needs: a check in a real VS Code window
+
 ## 2026-11-28 · [Ext] feat: sprint switcher and progress strip
 - Owner: SNLRLONG
 - Task: Ext-sprint-scope (T-0093) · Branch/PR: feat/sprint-scope

@@ -4,11 +4,14 @@ import { BoardView } from "./board.tsx";
 import { ListView } from "./list.tsx";
 import { TimelineView } from "./timeline.tsx";
 import { OverviewView } from "./overview.tsx";
+import { SprintView } from "./sprint.tsx";
 
 /** What the shell hands every view. `board` is already filtered; `full` is the board as the host sent it. */
 export interface ViewProps {
   board: BoardData;
   full: BoardData;
+  /** Filtered like `board`, but not by the sprint scope. */
+  unscoped: BoardData;
   host: Host;
   /** Remembered UI state and a patch function (saved through the host). */
   ui: UiState;
@@ -30,6 +33,7 @@ export const VIEWS: readonly ViewDef[] = [
   { id: "board", label: "Board", component: BoardView },
   { id: "list", label: "List", component: ListView },
   { id: "timeline", label: "Timeline", component: TimelineView },
+  { id: "sprint", label: "Sprint", component: SprintView },
 ];
 
 /** Opened for a user with no saved view: the first tab. */

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { Column, Person } from "gitask-core";
+import type { Column, Person, SprintData } from "gitask-core";
 import type { Host } from "@/host/index.ts";
 import { Field, DueField, TIERS } from "@/components/edit-dialogs.tsx";
 
@@ -15,12 +15,18 @@ export function NewTaskDialog({
   host,
   columns,
   people,
+  sprints,
+  defaultSprint,
   open,
   onOpenChange,
 }: {
   host: Host;
   columns: readonly Column[];
   people?: readonly Person[];
+  /** With sprints on, the form offers the open ones. */
+  sprints?: SprintData;
+  /** Preselected sprint id (the one in scope). */
+  defaultSprint?: string;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
@@ -31,6 +37,8 @@ export function NewTaskDialog({
   const [tier, setTier] = React.useState("");
   const [column, setColumn] = React.useState(columns[0]?.id ?? "1-backlog");
   const [member, setMember] = React.useState("");
+  const [sprint, setSprint] = React.useState("");
+  const openSprints = sprints?.list.filter((s) => s.state !== "closed") ?? [];
   const [error, setError] = React.useState("");
   const [submitted, setSubmitted] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
@@ -40,6 +48,7 @@ export function NewTaskDialog({
     // A fresh form every time: the previous task's values must not carry over.
     setTitle(""); setDescription(""); setStart(""); setDue(""); setTier(""); setMember("");
     setColumn(columns[0]?.id ?? "1-backlog");
+    setSprint(openSprints.some((s) => s.id === defaultSprint) ? defaultSprint! : "");
     setSubmitted(false); setSubmitting(false); setError("");
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -51,7 +60,7 @@ export function NewTaskDialog({
     setError("");
     if (!valid) { setError("Enter a title."); return; }
     setSubmitting(true);
-    host.send({ type: "new", column, id, title, description, start: start || undefined, due: due || undefined, tier: (tier || undefined) as "T0" | "T1" | "T2" | "T3" | undefined, owner: member || undefined });
+    host.send({ type: "new", column, id, title, description, start: start || undefined, due: due || undefined, tier: (tier || undefined) as "T0" | "T1" | "T2" | "T3" | undefined, owner: member || undefined, sprint: sprint || undefined });
     // The server creates the task and pushes a fresh board; close once the request is dispatched.
     await new Promise((r) => setTimeout(r, 400));
     onOpenChange(false);
@@ -93,6 +102,17 @@ export function NewTaskDialog({
               </SelectContent>
             </Select>
           </Field>
+          {openSprints.length > 0 && (
+            <Field label="Sprint">
+              <Select value={sprint || "__none"} onValueChange={(v) => setSprint(v === "__none" ? "" : v)}>
+                <SelectTrigger aria-label="Sprint" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">No sprint (backlog)</SelectItem>
+                  {openSprints.map((s) => <SelectItem key={s.id} value={s.id}>{`${s.name} (${s.id})`}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
           <Field label="Member (assignee)">
             <Select value={member || "__none"} onValueChange={(v) => setMember(v === "__none" ? "" : v)}>
               <SelectTrigger aria-label="Member" className="w-full"><SelectValue /></SelectTrigger>

@@ -5,13 +5,16 @@ import type { DeleteImpact } from "./delete.ts";
 import { validateStatusName } from "./status-name.ts";
 import { validateProjectFields, type ProjectFields } from "./project-rules.ts";
 import { isFieldKey, isFieldValueId } from "./field-rules.ts";
+import { SPRINT_ID } from "./parse.ts";
+import { cleanText } from "./project-rules.ts";
+import { isAmount, MAX_SPRINT_GOAL, MAX_SPRINT_NAME } from "./sprint-rules.ts";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 /** Messages the webview may send. */
 export type WebviewMessage =
   | { type: "ready" }
   | { type: "open"; path: string }
-  | { type: "new"; column?: string; id?: string; title?: string; description?: string; start?: string | null; due?: string | null; tier?: "T0" | "T1" | "T2" | "T3" | null; owner?: string | null }
+  | { type: "new"; column?: string; id?: string; title?: string; description?: string; start?: string | null; due?: string | null; tier?: "T0" | "T1" | "T2" | "T3" | null; owner?: string | null; /** Put the new task into this open sprint. */ sprint?: string }
   | { type: "move"; path: string; to: string }
   | { type: "toggleSubtask"; path: string; index: number; line: number }
   | { type: "addSubtask"; path: string; text: string; assignee?: string; lane?: string }
@@ -49,7 +52,22 @@ export type WebviewMessage =
    * Apply the sync. The host recomputes the plan itself and holds the token; the webview sends none. It carries the
    * repo and the plan hash the user was shown; the host refuses when either differs from what it would use now.
    */
-  | { type: "githubSync"; confirmRepo: string; planHash: string };
+  | { type: "githubSync"; confirmRepo: string; planHash: string }
+  /** Sprint writes. Create, edit and start answer `sprintSaved`. */
+  | { type: "createSprint"; name?: string; goal?: string; start?: string; end?: string; capacity?: number }
+  | { type: "updateSprint"; id: string; patch: SprintMessagePatch }
+  | { type: "startSprint"; id: string }
+  | { type: "setTaskSprint"; path: string; sprint: string | null }
+  | { type: "setEstimate"; path: string; value: number | null };
+
+/** `undefined` leaves a value, `null` clears it. */
+export interface SprintMessagePatch {
+  name?: string;
+  goal?: string | null;
+  start?: string | null;
+  end?: string | null;
+  capacity?: number | null;
+}
 
 /** The validated patch of an `editTask` message (see `TaskPatch` in taskedit.ts; owner is a person id). */
 export interface EditTaskPatch {
@@ -82,6 +100,8 @@ export type HostMessage =
   | { type: "reportExported"; ok: boolean; path?: string; error?: string }
   | { type: "githubPlanResult"; plan?: GithubPlanView; error?: string }
   | { type: "githubSyncResult"; ok: boolean; summary?: string; warnings?: string[]; error?: string }
+  /** Answer to `createSprint`, `updateSprint` and `startSprint`: `ok` with the sprint id, else `error` says why. */
+  | { type: "sprintSaved"; ok: boolean; id?: string; error?: string }
   | { type: "error"; message: string };
 
 /** What the webview sees of a sync plan: titles, actions and GitHub names only (no paths, bodies or tokens). */
@@ -218,6 +238,37 @@ function fail(reason: string): ValidationResult {
   return { ok: false, reason };
 }
 
+/** Clean sprint values from a message, or the reason they are refused. With `clearable`, `null` clears (not for `name`). */
+function sprintValues(raw: Record<string, unknown>, clearable: boolean): SprintMessagePatch | string {
+  const out: Record<string, string | number | null> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "type" || v === undefined) continue;
+    if (!["name", "goal", "start", "end", "capacity"].includes(k)) return `unknown sprint field: ${k.slice(0, 40)}`;
+    if (v === null && clearable && k !== "name") {
+      out[k] = null;
+      continue;
+    }
+    if (k === "capacity") {
+      if (!isAmount(v)) return "capacity must be a number from 0 with at most 2 decimals";
+      out[k] = v;
+    } else if (k === "start" || k === "end") {
+      if (typeof v !== "string" || !realDay(v)) return `${k} must be a real date, YYYY-MM-DD`;
+      out[k] = v;
+    } else {
+      let text: string | undefined;
+      try {
+        text = cleanText(v, k === "name" ? MAX_SPRINT_NAME : MAX_SPRINT_GOAL, k, true);
+      } catch (e) {
+        return (e as Error).message;
+      }
+      if (!text) return `${k} must not be empty`;
+      out[k] = text;
+    }
+  }
+  if (typeof out.start === "string" && typeof out.end === "string" && out.end < out.start) return "end must not be before start";
+  return out as SprintMessagePatch;
+}
+
 export function validateMessage(raw: unknown, ctx: ValidationContext): ValidationResult {
   if (!isRecord(raw) || typeof raw.type !== "string") return fail("not a message");
   switch (raw.type) {
@@ -265,7 +316,38 @@ export function validateMessage(raw: unknown, ctx: ValidationContext): Validatio
         if (raw.owner !== null && (typeof raw.owner !== "string" || raw.owner.length > MAX_NAME || !PERSON_ID.test(raw.owner))) return fail("bad person id");
         message.owner = raw.owner;
       }
+      if (raw.sprint !== undefined) {
+        if (typeof raw.sprint !== "string" || !SPRINT_ID.test(raw.sprint)) return fail("bad sprint id");
+        message.sprint = raw.sprint;
+      }
       return { ok: true, message };
+    }
+    case "createSprint": {
+      const v = sprintValues(raw, false);
+      return typeof v === "string" ? fail(v) : { ok: true, message: { type: "createSprint", ...(v as Omit<Extract<WebviewMessage, { type: "createSprint" }>, "type">) } };
+    }
+    case "updateSprint": {
+      if (typeof raw.id !== "string" || !SPRINT_ID.test(raw.id)) return fail("bad sprint id");
+      if (!isRecord(raw.patch)) return fail("bad sprint patch");
+      const v = sprintValues(raw.patch, true);
+      if (typeof v === "string") return fail(v);
+      return Object.keys(v).length ? { ok: true, message: { type: "updateSprint", id: raw.id, patch: v } } : fail("nothing to change");
+    }
+    case "startSprint":
+      return typeof raw.id === "string" && SPRINT_ID.test(raw.id) ? { ok: true, message: { type: "startSprint", id: raw.id } } : fail("bad sprint id");
+    case "setTaskSprint": {
+      const path = taskPathInside(raw.path, ctx);
+      if (!path) return fail("path is not a task file in the Tasks dir");
+      const sprint = raw.sprint;
+      if (sprint !== null && (typeof sprint !== "string" || !SPRINT_ID.test(sprint))) return fail("bad sprint id");
+      return { ok: true, message: { type: "setTaskSprint", path, sprint } };
+    }
+    case "setEstimate": {
+      const path = taskPathInside(raw.path, ctx);
+      if (!path) return fail("path is not a task file in the Tasks dir");
+      const value = raw.value;
+      if (value !== null && !isAmount(value)) return fail("estimate must be a number from 0 with at most 2 decimals");
+      return { ok: true, message: { type: "setEstimate", path, value } };
     }
     case "move": {
       const path = taskPathInside(raw.path, ctx);

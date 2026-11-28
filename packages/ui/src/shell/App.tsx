@@ -27,9 +27,14 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
   const [error, setError] = React.useState("");
   const [pendingOpen, setPendingOpen] = React.useState<string | null>(null); // a just-created task, opened once the board has it
   const [ui, setUi] = React.useState<UiState>(() => host.loadState());
-  const view = VIEWS.some((v) => v.id === ui.view) ? ui.view! : VIEWS.some((v) => v.id === initialView) ? initialView : DEFAULT_VIEW;
+  // The Sprint tab exists only with sprints on; a saved or default view that is not there falls back.
+  const sprintsOn = !!raw?.sprints;
+  const available = React.useMemo(() => VIEWS.filter((v) => v.id !== "sprint" || sprintsOn), [sprintsOn]);
+  const has = (id: string | undefined) => available.some((v) => v.id === id);
+  const view = has(ui.view) ? ui.view! : has(initialView) ? initialView : DEFAULT_VIEW;
 
-  const tabs = React.useMemo(() => resolveOrder(ui.viewOrder, DEFAULT_ORDER).map((id) => VIEWS.find((v) => v.id === id)!), [ui.viewOrder]);
+  const defaultOrder = React.useMemo(() => DEFAULT_ORDER.filter((id) => available.some((v) => v.id === id)), [available]);
+  const tabs = React.useMemo(() => resolveOrder(ui.viewOrder, DEFAULT_ORDER).flatMap((id) => available.find((v) => v.id === id) ?? []), [ui.viewOrder, available]);
 
   React.useEffect(() => {
     const offBoard = host.onBoard((b) => { setRaw(b); setError(""); });
@@ -49,8 +54,12 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
     });
   }, [host]);
   // A view command on an already open panel ("GITASK: Show Board"): switch tab like a click would.
+  const sprintsOff = React.useRef(false);
+  sprintsOff.current = !!raw && !raw.sprints;
   React.useEffect(() => host.onMessage((m) => {
-    if (m.type === "showView" && VIEWS.some((v) => v.id === m.id)) update({ view: m.id });
+    if (m.type !== "showView" || !VIEWS.some((v) => v.id === m.id)) return;
+    if (m.id === "sprint" && sprintsOff.current) return setError('Sprints are off: add "sprint": {} to Tasks/gitask.json.');
+    update({ view: m.id });
   }), [host, update]);
 
   const [detailPath, setDetailPath] = React.useState<string | null>(null);
@@ -73,17 +82,17 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
         >
           <ViewTabs
             items={tabs}
-            defaultOrder={DEFAULT_ORDER}
-            onOrder={(order) => update({ viewOrder: sameOrder(order, DEFAULT_ORDER) ? undefined : order })}
+            defaultOrder={defaultOrder}
+            onOrder={(order) => update({ viewOrder: sameOrder(order, defaultOrder) ? undefined : order })}
           />
           {error && <div role="alert" className="shrink-0 px-3 pt-1 text-destructive">{error}</div>}
           <FilterBar ui={ui} range={d.range} board={d.visible} matched={d.shown} onChange={update} extra={<span className="ml-auto flex gap-1.5">{!hasVsCodeApi() && <ThemeControls />}<Button variant="outline" size="sm" onClick={() => setGithubOpen(true)}>Sync to GitHub</Button><Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>Export</Button></span>} />
           <StatusBar raw={raw} ui={ui} onChange={update} />
           <SprintStrip ui={ui} board={raw} />
           {raw && d.shown && d.visible ? (SV.summary(raw, ui.hiddenStatuses).allHidden ? null : (
-            VIEWS.map((v) => (
+            available.map((v) => (
               <TabsContent key={v.id} value={v.id}>
-                {renderView(v.id, d.shown!, raw, host, ui, update, setDetailPath)}
+                {renderView(v.id, d.shown!, d.unscoped!, raw, host, ui, update, setDetailPath)}
               </TabsContent>
             ))
           )) : (
@@ -100,8 +109,8 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
   );
 }
 
-function renderView(id: string, board: BoardData, full: BoardData, host: Host, ui: UiState, update: (p: Partial<UiState>) => void, openTask: (path: string) => void) {
+function renderView(id: string, board: BoardData, unscoped: BoardData, full: BoardData, host: Host, ui: UiState, update: (p: Partial<UiState>) => void, openTask: (path: string) => void) {
   const v = VIEWS.find((x) => x.id === id)!;
   const C = v.component;
-  return <C board={board} full={full} host={host} ui={ui} update={update} openTask={openTask} />;
+  return <C board={board} unscoped={unscoped} full={full} host={host} ui={ui} update={update} openTask={openTask} />;
 }

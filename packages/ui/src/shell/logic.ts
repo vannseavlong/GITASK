@@ -27,16 +27,21 @@ export interface Derived {
   visible: BoardData | null;
   /** Visible, then sprint, date range, people, fields and text: what a view draws. */
   shown: BoardData | null;
+  /** Every filter but the sprint scope: the planning view needs backlog and sprint at once. */
+  unscoped: BoardData | null;
   range: Range;
 }
 
 export function derive(raw: BoardData | null, ui: UiState): Derived {
   const range = rangeNorm(ui.range);
   const visible = (SV.apply(raw, ui.hiddenStatuses) ?? null) as BoardData | null;
-  const bySprint = visible ? filterSprint(visible, ui.sprintScope) : visible;
-  const byDate = filterBoard(bySprint, range) as BoardData | null;
-  const byPeople = byDate ? filterPeople(byDate, ui.people, raw?.people) : byDate;
-  const byFields = byPeople ? filterByFields(byPeople, pruneFieldSelection(ui.fields, raw?.config?.fields)) : byPeople;
-  const shown = filterText(byFields, ui.filter ?? "");
-  return { visible, shown, range };
+  const rest = (board: BoardData | null): BoardData | null => {
+    const byDate = filterBoard(board, range) as BoardData | null;
+    const byPeople = byDate ? filterPeople(byDate, ui.people, raw?.people) : byDate;
+    const byFields = byPeople ? filterByFields(byPeople, pruneFieldSelection(ui.fields, raw?.config?.fields)) : byPeople;
+    return filterText(byFields, ui.filter ?? "");
+  };
+  const shown = rest(visible ? filterSprint(visible, ui.sprintScope) : visible);
+  const unscoped = visible?.sprints ? rest(visible) : shown;
+  return { visible, shown, unscoped, range };
 }

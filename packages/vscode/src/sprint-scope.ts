@@ -62,3 +62,17 @@ export function sprintDates(sprint: Sprint, today: string): { range: string; sta
   if (left < 0) return { range, status: `ended ${days(-left)} ago`, overdue: true };
   return { range, status: left === 0 ? "ends today" : `${days(left)} left`, overdue: false };
 }
+
+/** The sprint the planning pane works on: the one in scope when still open, else the active one, else the newest planned. */
+export function planningSprint(data: SprintData, saved: string | undefined): Sprint | undefined {
+  const scope = resolveScope(saved, data);
+  if (scope.kind === "sprint" && scope.sprint.state !== "closed") return scope.sprint;
+  return data.list.find((s) => s.id === data.active) ?? [...data.list].reverse().find((s) => s.state === "planned");
+}
+
+/** Sum of the sprint's estimates against its capacity; `undefined` when there is nothing to compare. */
+export function capacityUse(board: ScopedBoard, sprint: Sprint): { used: number; capacity: number; over: boolean } | undefined {
+  if (sprint.capacity === undefined || board.sprints?.config.estimate === "none") return undefined;
+  const used = sum(board.columns.flatMap((c) => c.tasks).filter((t) => t.sprint === sprint.id));
+  return { used, capacity: sprint.capacity, over: used > sprint.capacity };
+}

@@ -25,6 +25,7 @@ import { ChevronRight } from "lucide-react";
 import { Assignee } from "@/components/assignee-avatar.tsx";
 import { AssigneePicker } from "@/components/assignee-picker.tsx";
 import type { ViewProps } from "./registry.tsx";
+import { resolveScope } from "@host-src/sprint-scope.ts";
 
 const PRESETS = ["#3794ff", "#b180d7", "#cca700", "#d18616", "#89d185", "#e5534b", "#2aa198", "#8b949e"];
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -132,6 +133,7 @@ function TaskCard({ t, sprints, color, host, people, fields, selection, expanded
 
 export function BoardView({ board, full, host, ui, update, openTask }: ViewProps) {
   const openCards = ui.board?.expanded ?? [];
+  const scope = resolveScope(ui.sprintScope, full.sprints);
   const dragging = React.useRef<Task | null>(null);
   const [over, setOver] = React.useState<string | null>(null);
   const [newTaskOpen, setNewTaskOpen] = React.useState(false);
@@ -183,7 +185,7 @@ export function BoardView({ board, full, host, ui, update, openTask }: ViewProps
         ))}
       </div>
       <AddStatusDialog host={host} columns={full.columns} open={addStatusOpen} onOpenChange={setAddStatusOpen} />
-      <NewTaskDialog host={host} columns={full.columns} people={board?.people} open={newTaskOpen} onOpenChange={setNewTaskOpen} />
+      <NewTaskDialog host={host} columns={full.columns} people={board?.people} sprints={full.sprints} defaultSprint={scope.kind === "sprint" ? scope.sprint.id : undefined} open={newTaskOpen} onOpenChange={setNewTaskOpen} />
     </div>
   );
 }

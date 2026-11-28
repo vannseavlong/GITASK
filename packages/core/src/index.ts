@@ -4,6 +4,7 @@ export { loadBoard, columnLabel } from "./board.ts";
 export { parseSprintConfig, readSprintConfig, parseSprint, readSprints, readSprintData, SPRINTS_DIR, SPRINT_DEFAULTS, MAX_SPRINT_NAME, MAX_SPRINT_GOAL } from "./sprints.ts";
 export { createSprint, updateSprint, startSprint, setTaskSprint, setEstimate, planSprintClose, applySprintClose, sprintEnd, SPRINT_MESSAGE, SPRINT_TASK_MESSAGE } from "./sprint-ops.ts";
 export type { SprintInput, SprintPatch, SprintOpOptions, SprintResult, CloseAction, CloseTask, CloseItem, SprintClosePlan, SprintCloseRequest, SprintCloseResult } from "./sprint-ops.ts";
+export { isAmount, MAX_AMOUNT } from "./sprint-rules.ts";
 export { moveTask, bumpUpdated, DEFAULT_MESSAGE } from "./move.ts";
 export type { MoveOptions, MoveResult } from "./move.ts";
 export { createTask, createTaskWithFields } from "./create.ts";

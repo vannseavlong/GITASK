@@ -4,20 +4,13 @@ import { join } from "node:path";
 import { CONFIG_FILE } from "./config.ts";
 import { parseAmount, parseDue, parseHeader, SPRINT_ID } from "./parse.ts";
 import { cleanText } from "./project-rules.ts";
+import { MAX_SPRINT_GOAL, MAX_SPRINT_NAME, SPRINT_DEFAULTS } from "./sprint-rules.ts";
 import { assertRegularFile, MAX_TASK_BYTES } from "./taskfile.ts";
 import type { Sprint, SprintConfig, SprintData, SprintState } from "./types.ts";
 
 /** Folder inside Tasks/ that holds the sprint files; the `_` keeps it from being a column. */
 export const SPRINTS_DIR = "_sprints";
-export const MAX_SPRINT_NAME = 80;
-export const MAX_SPRINT_GOAL = 200;
-export const SPRINT_DEFAULTS: Readonly<SprintConfig> = {
-  lengthDays: 14,
-  estimate: "points",
-  doneColumns: ["5-done", "6-deploy"],
-  unfinished: "backlog",
-  resetStatus: "2-todo",
-};
+export { MAX_SPRINT_NAME, MAX_SPRINT_GOAL, SPRINT_DEFAULTS };
 
 const ESTIMATES: readonly string[] = ["points", "hours", "none"];
 const STATES: readonly string[] = ["planned", "active", "closed"];

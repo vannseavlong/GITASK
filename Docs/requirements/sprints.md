@@ -17,3 +17,11 @@ File format and rules: [../architecture/sprints.md](../architecture/sprints.md).
 
 ## Badges
 Cards, list rows and the task detail show the sprint id and the estimate.
+
+## Sprint tab (planning)
+- Shown only with sprints on. Backlog on the left, one open sprint on the right: the one chosen in the switcher, else the active one, else the newest planned.
+- Move a task with Add / Remove or by dragging; the file stays in its status folder.
+- Estimates are edited in place. A capacity bar compares the sum with `Capacity` and warns when over.
+- New sprint, Edit sprint (name, goal, dates, capacity) and Start sprint (planned only, not while another is active). A new sprint becomes the one in scope.
+- The new task form has an optional Sprint, preset to the sprint in scope.
+- Backlog search and the shared filters apply to both sides; they never hide that the sprint has tasks.
