@@ -8,6 +8,12 @@ Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext
 - What changed: with sprints on, a switcher (Active sprint, a chosen sprint, Backlog, All) scopes every view, a strip shows goal, days left and progress, and cards, list rows and the task detail show sprint and estimate. Docs: `requirements/sprints.md`, `ui.md`.
 - Needs: a check in a real VS Code webview
 
+## 2026-11-28 · [CLI] feat: sprint commands
+- Owner: SNLRLONG
+- Task: CLI-sprint (T-0094) · Branch/PR: feat/cli-sprint
+- What changed: `gitask sprint list/new/start/add/remove/complete`, `gitask estimate` and `board --sprint`. Complete prints the plan and applies it only with `--yes`. Docs: web CLI reference, CLI README.
+- Needs: none
+
 ## 2026-11-28 · [Core] feat: create, start and close sprints
 - Owner: SNLRLONG
 - Task: Core-sprint-ops (T-0092) · Branch/PR: feat/sprint-ops

@@ -3,13 +3,23 @@ import { hostWarning, startServer } from "./serve.ts";
 import { openBrowser } from "./open.ts";
 import { appendChangelog, createTask, initTasks, loadBoard, moveTask, repoRoot } from "gitask-core";
 import type { Board, Task } from "gitask-core";
+import { boardForSprint, estimateCmd, sprintCmd } from "./sprint-cmd.ts";
 import { findTasksDir, noTasksMessage } from "./find-tasks.ts";
 import { assignCmd, boardForFields, fieldCmd, fieldsCmd, githubCmd, parseArgs, peopleCmd, reportCmd, subtaskCmd } from "./commands.ts";
 
 const USAGE = `gitask: Kanban over a Tasks/ folder (folder = status)
 
   gitask init                       create a Tasks/ folder (six status folders + template) in the current folder
-  gitask board [--field key=id[,id]]   print the board; --field keeps tasks with that value (repeatable)
+  gitask board [--field key=id[,id]] [--sprint <id|active|backlog>]
+                                    print the board; --field keeps tasks with that value (repeatable)
+  gitask sprint list [--json]       sprints with progress (needs "sprint" in Tasks/gitask.json)
+  gitask sprint new [--name <text>] [--goal <text>] [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--capacity <n>]
+  gitask sprint start <id>          make a planned sprint the active one
+  gitask sprint add <task> [sprint]   default sprint: the active one, else the newest planned
+  gitask sprint remove <task>
+  gitask sprint complete <id> [--unfinished backlog|next] [--keep-status] [--dry-run] --yes
+                                    close the sprint; prints the plan and applies it only with --yes
+  gitask estimate <task> <n|none>   set or clear a task's estimate
   gitask fields                     list the fields defined in Tasks/gitask.json (for example Platform) and their values
   gitask field set <task> <key> <id[,id]|none>   set a field in the task header
   gitask move <task> <column>       move a task (git mv + commit); column = 2-todo or todo
@@ -65,7 +75,7 @@ async function main(argv: string[]) {
 
   switch (cmd) {
     case "board":
-      for (const c of boardForFields(board, parseArgs(argv)).columns) {
+      for (const c of boardForSprint(boardForFields(board, parseArgs(argv)), parseArgs(argv)).columns) {
         console.log(`\n${c.label} (${c.tasks.length})`);
         for (const t of c.tasks) console.log(`  ${t.tier ?? "--"}  ${t.id}${t.claimedBy ? `  [claimed: ${t.claimedBy}]` : ""}`);
       }
@@ -91,6 +101,10 @@ async function main(argv: string[]) {
       console.log(added ? `changelog entry added for ${t.id}` : `${t.id} already in changelog`);
       return;
     }
+    case "sprint":
+      return sprintCmd(dir, board, parseArgs(argv), findTask);
+    case "estimate":
+      return estimateCmd(board, parseArgs(argv), findTask);
     case "fields":
       return fieldsCmd(board);
     case "field":

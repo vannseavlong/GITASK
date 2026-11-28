@@ -36,6 +36,23 @@ gitask move Web-login-page 3-in-progress
 gitask assign Web-login-page sam-lee
 ```
 
+## Sprints
+
+Turn sprints on with `{ "sprint": {} }` in `Tasks/gitask.json`.
+
+| Command | What it does |
+|---|---|
+| `gitask sprint list [--json]` | Sprints with their progress |
+| `gitask sprint new [--name <text>] [--goal <text>] [--start <date>] [--end <date>] [--capacity <n>]` | Create a planned sprint |
+| `gitask sprint start <id>` | Make it the active sprint. Only one can be active |
+| `gitask sprint add <task> [sprint]` | Put a task in a sprint. Without one: the active sprint, else the newest planned |
+| `gitask sprint remove <task>` | Send a task back to no sprint |
+| `gitask estimate <task> <n\|none>` | Set or clear the estimate |
+| `gitask sprint complete <id> [--unfinished backlog\|next] [--keep-status] [--dry-run] --yes` | Close the sprint. Prints the plan; changes files only with `--yes` |
+| `gitask board --sprint <id\|active\|backlog>` | Print only those tasks |
+
+`--unfinished` sends every unfinished task the same way; without it your `sprint.unfinished` setting applies. `--keep-status` leaves carried-over tasks in their current status. These commands and `board` refuse an unknown or repeated option. An unknown option, sprint or task exits non-zero and changes nothing.
+
 ## Fields
 
 | Command | What it does |

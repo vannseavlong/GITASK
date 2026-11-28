@@ -8,7 +8,7 @@ import {
 import type { Board, FieldDef, FieldSelection, Person, ReportDateField, Task } from "gitask-core";
 
 /** Flags that take a value; everything else starting with `--` is a switch. */
-const VALUE_FLAGS = new Set(["dir", "from", "to", "people", "date", "format", "out", "assign", "lane", "allow-repo", "field"]);
+const VALUE_FLAGS = new Set(["dir", "from", "to", "people", "date", "format", "out", "assign", "lane", "allow-repo", "field", "name", "goal", "start", "end", "capacity", "unfinished", "sprint"]);
 
 export interface Parsed {
   positional: string[];
@@ -16,6 +16,8 @@ export interface Parsed {
   has: (name: string) => boolean;
   /** Every value given for a flag that may repeat (`--field a=x --field b=y`), in order. */
   all: (name: string) => string[];
+  /** Names of every `--` option given. */
+  flags: string[];
 }
 
 export function parseArgs(argv: string[]): Parsed {
@@ -38,7 +40,7 @@ export function parseArgs(argv: string[]): Parsed {
       i++;
     } else switches.add(name);
   }
-  return { positional, value: (n) => values.get(n), has: (n) => switches.has(n) || values.has(n), all: (n) => lists.get(n) ?? [] };
+  return { positional, value: (n) => values.get(n), has: (n) => switches.has(n) || values.has(n), all: (n) => lists.get(n) ?? [], flags: [...values.keys(), ...switches] };
 }
 
 /** Saved people from Tasks/gitask.json plus people in git history (saved fields win). Never writes. */
