@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { BoardData, UiState } from "@/host/index.ts";
 import { resolveScope, sprintDates, sprintProgress } from "@host-src/sprint-scope.ts";
@@ -11,7 +12,7 @@ const localToday = () => {
 };
 
 /** Goal, dates and progress of the sprint in scope, plus any sprint warnings. */
-export function SprintStrip({ ui, board }: { ui: UiState; board: BoardData | null }) {
+export function SprintStrip({ ui, board, onComplete }: { ui: UiState; board: BoardData | null; onComplete: (id: string) => void }) {
   const data = board?.sprints;
   if (!board || !data) return null;
   const scope = resolveScope(ui.sprintScope, data);
@@ -39,6 +40,7 @@ export function SprintStrip({ ui, board }: { ui: UiState; board: BoardData | nul
               {progress.points && ` · ${progress.points.done}/${progress.points.total} ${progress.points.unit}`}
             </span>
           </span>}
+          {sprint.id === data.active && <Button size="sm" variant={dates.overdue ? "default" : "secondary"} onClick={() => onComplete(sprint.id)}>Complete sprint</Button>}
         </section>
       )}
     </>

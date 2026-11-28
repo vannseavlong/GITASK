@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-28 · [Ext] feat: complete a sprint from the board
+- Owner: SNLRLONG
+- Task: Ext-sprint-complete (T-0096) · Branch/PR: feat/sprint-complete
+- What changed: Complete sprint dialog (done and unfinished counts, Backlog or Next sprint per task, reset status, warnings, confirm), then Plan next sprint. New web guide "Plan, run and close a sprint"; `requirements/sprints.md`, `ui.md`.
+- Needs: a check in a real VS Code window; when released, remove the "coming in the next release" note from the web guide and run `pnpm deploy:web`
+
 ## 2026-11-28 · [Ext] feat: plan and start a sprint from the board
 - Owner: SNLRLONG
 - Task: Ext-sprint-planning (T-0095) · Branch/PR: feat/sprint-planning

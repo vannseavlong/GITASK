@@ -251,6 +251,8 @@ export function createHandler(o: HandlerOptions) {
       case "startSprint":
       case "setTaskSprint":
       case "setEstimate":
+      case "sprintClosePlan":
+      case "completeSprint":
         try {
           return { status: 200, reply: await handleSprintMessage(o.dir, m, { commit }), changed: true };
         } catch (e) {

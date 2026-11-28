@@ -11,6 +11,7 @@ import { FilterBar } from "./filter-bar.tsx";
 import { ProjectHeader } from "./project-header.tsx";
 import { StatusBar } from "./status-bar.tsx";
 import { SprintStrip } from "./sprint-strip.tsx";
+import { CompleteSprintDialog } from "@/components/complete-sprint-dialog.tsx";
 import { ExportDialog } from "@/components/export-dialog.tsx";
 import { DeleteConfirm } from "@/components/delete-confirm.tsx";
 import { EditDialogs } from "@/components/edit-dialogs.tsx";
@@ -68,6 +69,7 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
     if (p) { setDetailPath(p); setPendingOpen(null); }
   }, [raw, pendingOpen]);
   const closeDetail = React.useCallback(() => setDetailPath(null), []);
+  const [completing, setCompleting] = React.useState<string | null>(null); // the sprint id the dialog was opened for
   const [exportOpen, setExportOpen] = React.useState(false);
   const [githubOpen, setGithubOpen] = React.useState(false);
   const d = React.useMemo(() => derive(raw, ui), [raw, ui]);
@@ -88,11 +90,11 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
           {error && <div role="alert" className="shrink-0 px-3 pt-1 text-destructive">{error}</div>}
           <FilterBar ui={ui} range={d.range} board={d.visible} matched={d.shown} onChange={update} extra={<span className="ml-auto flex gap-1.5">{!hasVsCodeApi() && <ThemeControls />}<Button variant="outline" size="sm" onClick={() => setGithubOpen(true)}>Sync to GitHub</Button><Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>Export</Button></span>} />
           <StatusBar raw={raw} ui={ui} onChange={update} />
-          <SprintStrip ui={ui} board={raw} />
+          <SprintStrip ui={ui} board={raw} onComplete={setCompleting} />
           {raw && d.shown && d.visible ? (SV.summary(raw, ui.hiddenStatuses).allHidden ? null : (
             available.map((v) => (
               <TabsContent key={v.id} value={v.id}>
-                {renderView(v.id, d.shown!, d.unscoped!, raw, host, ui, update, setDetailPath)}
+                {renderView(v.id, d.shown!, d.unscoped!, raw, host, ui, update, setDetailPath, setCompleting)}
               </TabsContent>
             ))
           )) : (
@@ -103,14 +105,15 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
         <EditDialogs host={host} board={raw} />
         <ExportDialog host={host} board={raw} ui={ui} open={exportOpen} onOpenChange={setExportOpen} />
         <GithubDialog host={host} github={raw?.github ?? undefined} open={githubOpen} onOpenChange={setGithubOpen} />
+        <CompleteSprintDialog host={host} board={raw} sprintId={completing} onClose={() => setCompleting(null)} onPlanNext={(next) => { setCompleting(null); update({ view: "sprint", sprintScope: next ?? "active" }); }} />
         <DetailPanel host={host} board={raw} path={detailPath} onOpenTask={setDetailPath} onClose={closeDetail} />
       </div>
     </TooltipProvider>
   );
 }
 
-function renderView(id: string, board: BoardData, unscoped: BoardData, full: BoardData, host: Host, ui: UiState, update: (p: Partial<UiState>) => void, openTask: (path: string) => void) {
+function renderView(id: string, board: BoardData, unscoped: BoardData, full: BoardData, host: Host, ui: UiState, update: (p: Partial<UiState>) => void, openTask: (path: string) => void, completeSprint: (id: string) => void) {
   const v = VIEWS.find((x) => x.id === id)!;
   const C = v.component;
-  return <C board={board} unscoped={unscoped} full={full} host={host} ui={ui} update={update} openTask={openTask} />;
+  return <C board={board} unscoped={unscoped} full={full} host={host} ui={ui} update={update} openTask={openTask} completeSprint={completeSprint} />;
 }

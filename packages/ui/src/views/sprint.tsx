@@ -91,7 +91,7 @@ function Pane({ title, count, tasks, empty, action, onDropPath, host, unit, open
   );
 }
 
-export function SprintView({ unscoped, full, host, ui, update, openTask }: ViewProps) {
+export function SprintView({ unscoped, full, host, ui, update, openTask, completeSprint }: ViewProps) {
   const data = full.sprints;
   // `edit` is a snapshot: a board push must never retarget an open form to another sprint.
   const [dialog, setDialog] = React.useState<{ edit?: Sprint } | null>(null);
@@ -135,6 +135,7 @@ export function SprintView({ unscoped, full, host, ui, update, openTask }: ViewP
             {data.active && <span className="text-xs opacity-70">{data.active} is still active.</span>}
           </>
         )}
+        {sprint && sprint.id === data.active && <Button size="sm" onClick={() => completeSprint(sprint.id)}>Complete sprint</Button>}
         {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
       </div>
       {!sprint ? (

@@ -25,3 +25,11 @@ Cards, list rows and the task detail show the sprint id and the estimate.
 - New sprint, Edit sprint (name, goal, dates, capacity) and Start sprint (planned only, not while another is active). A new sprint becomes the one in scope.
 - The new task form has an optional Sprint, preset to the sprint in scope.
 - Backlog search and the shared filters apply to both sides; they never hide that the sprint has tasks.
+
+## Complete sprint
+- Offered for the active sprint on the strip (emphasised when overdue) and on the Sprint tab.
+- The dialog shows done and unfinished counts and points, a Backlog / Next sprint choice per unfinished task with Apply to all, Reset status for carried tasks, and warnings (claimed tasks, a sprint to be created).
+- Nothing changes before the confirm button. If the board changed since the plan was shown, nothing is changed and a new plan appears.
+- Success offers Plan next sprint, which opens the Sprint tab on the sprint the carried tasks went to.
+
+User guide: `packages/web/docs/sprints.md`.

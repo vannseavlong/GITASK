@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterSprint, resolveScope, sprintDates, sprintProgress } from "../src/sprint-scope.ts";
+import { closeOverrides, filterSprint, resolveScope, sprintDates, sprintProgress } from "../src/sprint-scope.ts";
 import type { Sprint, SprintData } from "../../core/src/types.ts";
 
 const sprint = (id: string, state: Sprint["state"], extra: Partial<Sprint> = {}): Sprint => ({ id, name: id, path: `/t/_sprints/${id}.md`, state, ...extra });
@@ -62,4 +62,9 @@ test("sprintDates: days left, today, overdue, and not active", () => {
   assert.deepEqual(sprintDates(s, "2026-12-01"), { range: "Nov 16 – Nov 29", status: "ended 2 days ago", overdue: true });
   assert.deepEqual(sprintDates(sprint("S1", "closed", { end: "2026-01-02" }), "2026-12-01"), { range: "? – Jan 2", status: "closed", overdue: false });
   assert.deepEqual(sprintDates(sprint("S3", "planned"), "2026-12-01"), { range: "", status: "planned", overdue: false });
+});
+
+test("closeOverrides keeps only what differs from the default", () => {
+  assert.deepEqual(closeOverrides({ a: "backlog", b: "next" }, "backlog"), { b: "next" });
+  assert.deepEqual(closeOverrides({ a: "next" }, "next"), {});
 });

@@ -2,6 +2,7 @@
 // so node:test can run it. Every webview message goes through `validateMessage` before it
 // touches the filesystem or git.
 import type { DeleteImpact } from "./delete.ts";
+import type { SprintClosePlan } from "./sprint-ops.ts";
 import { validateStatusName } from "./status-name.ts";
 import { validateProjectFields, type ProjectFields } from "./project-rules.ts";
 import { isFieldKey, isFieldValueId } from "./field-rules.ts";
@@ -58,7 +59,14 @@ export type WebviewMessage =
   | { type: "updateSprint"; id: string; patch: SprintMessagePatch }
   | { type: "startSprint"; id: string }
   | { type: "setTaskSprint"; path: string; sprint: string | null }
-  | { type: "setEstimate"; path: string; value: number | null };
+  | { type: "setEstimate"; path: string; value: number | null }
+  /** Dry run of a close. `actions` is keyed by task path; `resetStatus: false` keeps statuses. Answers `sprintClosePlanResult`. */
+  | { type: "sprintClosePlan"; id: string; actions: SprintActions; resetStatus: boolean }
+  /** Apply the close. Needs the hash of the plan that was shown and `confirmed`, set only by the dialog's confirm button. */
+  | { type: "completeSprint"; id: string; actions: SprintActions; resetStatus: boolean; planHash: string; confirmed: true };
+
+export type SprintActions = Record<string, "backlog" | "next">;
+export const MAX_SPRINT_ACTIONS = 500;
 
 /** `undefined` leaves a value, `null` clears it. */
 export interface SprintMessagePatch {
@@ -102,6 +110,9 @@ export type HostMessage =
   | { type: "githubSyncResult"; ok: boolean; summary?: string; warnings?: string[]; error?: string }
   /** Answer to `createSprint`, `updateSprint` and `startSprint`: `ok` with the sprint id, else `error` says why. */
   | { type: "sprintSaved"; ok: boolean; id?: string; error?: string }
+  | { type: "sprintClosePlanResult"; plan?: SprintClosePlan; error?: string }
+  /** `ok: false` means nothing was changed. `next` is the sprint the carried tasks went to. */
+  | { type: "sprintCompleted"; ok: boolean; summary?: string; next?: string; error?: string }
   | { type: "error"; message: string };
 
 /** What the webview sees of a sync plan: titles, actions and GitHub names only (no paths, bodies or tokens). */
@@ -348,6 +359,27 @@ export function validateMessage(raw: unknown, ctx: ValidationContext): Validatio
       const value = raw.value;
       if (value !== null && !isAmount(value)) return fail("estimate must be a number from 0 with at most 2 decimals");
       return { ok: true, message: { type: "setEstimate", path, value } };
+    }
+    case "sprintClosePlan":
+    case "completeSprint": {
+      const { id, actions, resetStatus } = raw;
+      if (typeof id !== "string" || !SPRINT_ID.test(id)) return fail("bad sprint id");
+      if (typeof resetStatus !== "boolean") return fail("resetStatus must be true or false");
+      if (!isRecord(actions)) return fail("bad actions");
+      const entries = Object.entries(actions);
+      if (entries.length > MAX_SPRINT_ACTIONS) return fail("too many actions");
+      const clean: [string, "backlog" | "next"][] = [];
+      for (const [key, action] of entries) {
+        const path = taskPathInside(key, ctx);
+        if (!path) return fail("path is not a task file in the Tasks dir");
+        if (action !== "backlog" && action !== "next") return fail("action must be backlog or next");
+        clean.push([path, action]);
+      }
+      const base = { id, actions: Object.fromEntries(clean), resetStatus };
+      if (raw.type === "sprintClosePlan") return { ok: true, message: { type: "sprintClosePlan", ...base } };
+      if (raw.confirmed !== true) return fail("completing a sprint needs the confirm dialog");
+      if (typeof raw.planHash !== "string" || !/^[0-9a-f]{16}$/.test(raw.planHash)) return fail("bad plan hash");
+      return { ok: true, message: { type: "completeSprint", ...base, planHash: raw.planHash, confirmed: true } };
     }
     case "move": {
       const path = taskPathInside(raw.path, ctx);

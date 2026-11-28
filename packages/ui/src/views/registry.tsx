@@ -18,6 +18,8 @@ export interface ViewProps {
   update: (patch: Partial<UiState>) => void;
   /** Open the task detail panel for this task path. */
   openTask: (path: string) => void;
+  /** Open the Complete sprint dialog for the active sprint. */
+  completeSprint: (id: string) => void;
 }
 
 export interface ViewDef {

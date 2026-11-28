@@ -381,6 +381,8 @@ function openBoard(ctx: vscode.ExtensionContext, view?: string): void {
       case "startSprint":
       case "setTaskSprint":
       case "setEstimate":
+      case "sprintClosePlan":
+      case "completeSprint":
         try {
           const reply = await handleSprintMessage(dir, m, { commit: cfg.get<boolean>("autoCommit", true) });
           if (reply) send(reply);

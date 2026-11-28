@@ -76,3 +76,11 @@ export function capacityUse(board: ScopedBoard, sprint: Sprint): { used: number;
   const used = sum(board.columns.flatMap((c) => c.tasks).filter((t) => t.sprint === sprint.id));
   return { used, capacity: sprint.capacity, over: used > sprint.capacity };
 }
+
+/**
+ * Only the choices that differ from the team default are sent: an unlisted task gets the default, so a large sprint
+ * stays within the message limits.
+ */
+export function closeOverrides(actions: Record<string, "backlog" | "next">, fallback: "backlog" | "next"): Record<string, "backlog" | "next"> {
+  return Object.fromEntries(Object.entries(actions).filter(([, action]) => action !== fallback));
+}

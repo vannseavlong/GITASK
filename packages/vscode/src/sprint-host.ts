@@ -1,9 +1,9 @@
 // The sprint messages, handled the same way by the VS Code extension and `gitask serve`. No `vscode` import.
 // Hosts run these through their one write queue; core does not queue concurrent writes itself.
-import { createSprint, loadBoard, setEstimate, setTaskSprint, startSprint, updateSprint } from "gitask-core";
+import { applySprintClose, createSprint, loadBoard, planSprintClose, readSprints, setEstimate, setTaskSprint, startSprint, updateSprint } from "gitask-core";
 import type { HostMessage, Task, WebviewMessage } from "gitask-core";
 
-export type SprintMessage = Extract<WebviewMessage, { type: "createSprint" | "updateSprint" | "startSprint" | "setTaskSprint" | "setEstimate" }>;
+export type SprintMessage = Extract<WebviewMessage, { type: "createSprint" | "updateSprint" | "startSprint" | "setTaskSprint" | "setEstimate" | "sprintClosePlan" | "completeSprint" }>;
 
 /** Refuses a sprint that does not exist or is closed. Call before creating a task meant for it. */
 export async function assertSprintOpen(dir: string, id: string): Promise<void> {
@@ -19,11 +19,39 @@ async function taskAt(dir: string, path: string): Promise<Task> {
   return task;
 }
 
+/** The preview. Choices for tasks that are no longer unfinished are dropped: only the apply is strict. */
+async function closePlan(dir: string, m: Extract<SprintMessage, { type: "sprintClosePlan" }>): Promise<HostMessage> {
+  try {
+    const board = await loadBoard(dir);
+    const reset = m.resetStatus ? undefined : null;
+    const unfinished = new Set(planSprintClose(board, m.id, {}, reset).items.map((i) => i.path));
+    const actions = Object.fromEntries(Object.entries(m.actions).filter(([path]) => unfinished.has(path)));
+    const plan = planSprintClose(board, m.id, actions, reset);
+    const { skipped } = await readSprints(dir); // the apply refuses these: never show a plan that cannot run
+    return { type: "sprintClosePlanResult", plan: skipped.length ? { ...plan, problems: [...plan.problems, `Cannot read ${skipped.join(", ")}`] } : plan };
+  } catch (e) {
+    return { type: "sprintClosePlanResult", error: (e as Error).message };
+  }
+}
+
+async function complete(dir: string, m: Extract<SprintMessage, { type: "completeSprint" }>, opts: { commit: boolean }): Promise<HostMessage> {
+  try {
+    const items = Object.entries(m.actions).map(([path, action]) => ({ path, action }));
+    const r = await applySprintClose(dir, { sprint: m.id, resetStatus: m.resetStatus ? undefined : null, items }, m.planHash, opts);
+    const summary = `${r.sprint} closed: ${r.done} done, ${r.toBacklog} to backlog${r.next ? `, ${r.toNext} to ${r.next}` : ""}.${r.committed ? "" : " Not committed."}`;
+    return { type: "sprintCompleted", ok: true, summary, ...(r.next ? { next: r.next } : {}) };
+  } catch (e) {
+    return { type: "sprintCompleted", ok: false, error: (e as Error).message };
+  }
+}
+
 /**
  * Create, edit and start answer `sprintSaved` (also on failure, so the dialog can show why). The two task messages
  * answer nothing and throw on failure.
  */
 export async function handleSprintMessage(dir: string, m: SprintMessage, opts: { commit: boolean }): Promise<HostMessage | undefined> {
+  if (m.type === "sprintClosePlan") return closePlan(dir, m);
+  if (m.type === "completeSprint") return complete(dir, m, opts);
   if (m.type === "setTaskSprint") return void (await setTaskSprint(await taskAt(dir, m.path), m.sprint, opts));
   if (m.type === "setEstimate") return void (await setEstimate(await taskAt(dir, m.path), m.value, opts));
   try {

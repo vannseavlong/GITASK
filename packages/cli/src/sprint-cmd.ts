@@ -97,7 +97,7 @@ async function complete(dir: string, board: Board, p: Parsed): Promise<void> {
   if (p.has("dry-run")) return console.log("\nDry run: nothing was changed.");
   if (!p.has("yes")) throw new Error("Refusing to complete without --yes. Review the plan above, then add --yes.");
   const r = await applySprintClose(dir, plan, plan.planHash, { commit: !p.has("no-commit") });
-  console.log(`\n${r.sprint} closed: ${r.done} done, ${r.toBacklog} to backlog, ${r.toNext} to ${r.next ?? "the next sprint"}${r.committed ? " (committed)" : ""}`);
+  console.log(`\n${r.sprint} closed: ${r.done} done, ${r.toBacklog} to backlog${r.next ? `, ${r.toNext} to ${r.next}` : ""}${r.committed ? " (committed)" : ""}`);
 }
 
 export async function sprintCmd(dir: string, board: Board, p: Parsed, find: Find): Promise<void> {
