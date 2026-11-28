@@ -5,7 +5,8 @@ const run = promisify(execFile);
 
 async function git(cwd: string, args: string[]): Promise<string> {
   // Literal pathspecs: a file named `a[12].md` or `Fix *.md` must match only itself.
-  const { stdout } = await run("git", args, { cwd, env: { ...process.env, GIT_LITERAL_PATHSPECS: "1" } });
+  // A chatty commit hook must not turn a successful commit into an error.
+  const { stdout } = await run("git", args, { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_LITERAL_PATHSPECS: "1" } });
   return stdout.trim();
 }
 
@@ -36,6 +37,15 @@ export async function isTracked(cwd: string, file: string): Promise<boolean> {
   }
 }
 
+/** True when `file` is in the last commit (a file only staged is tracked but not in HEAD). */
+export async function inHead(cwd: string, file: string): Promise<boolean> {
+  try {
+    return (await git(cwd, ["ls-tree", "--name-only", "HEAD", "--", file])).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export const gitMv = (cwd: string, from: string, to: string) => git(cwd, ["mv", "--", from, to]);
 export const gitAdd = (cwd: string, ...paths: string[]) => git(cwd, ["add", "--", ...paths]);
 
@@ -55,6 +65,35 @@ export async function hasLocalChanges(cwd: string, file: string): Promise<boolea
   } catch {
     return false;
   }
+}
+
+// ---- For writes that must be able to put everything back ----------------------------------------------------------
+
+const ok = (cwd: string, args: string[]) => git(cwd, args).then(() => true, () => false);
+
+/** A merge, cherry-pick or revert is open, or a path is unmerged: git refuses a partial commit then. */
+export async function inMergeState(cwd: string): Promise<boolean> {
+  for (const ref of ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]) if (await ok(cwd, ["rev-parse", "-q", "--verify", ref])) return true;
+  return (await git(cwd, ["ls-files", "-u"])).length > 0;
+}
+
+/** check-ignore takes plain path names and rejects the literal-pathspec setting the other calls use. */
+export const isIgnored = (cwd: string, file: string) =>
+  run("git", ["check-ignore", "-q", "--no-index", "--", file], { cwd, env: { ...process.env, GIT_LITERAL_PATHSPECS: "0" } }).then(() => true, () => false);
+export const headSha = (cwd: string) => git(cwd, ["rev-parse", "-q", "--verify", "HEAD"]).catch(() => "");
+export const hasStagedChanges = async (cwd: string, ...paths: string[]) => (await git(cwd, ["diff", "--cached", "--name-only", "--", ...paths])).length > 0;
+
+/** Paths (relative to the repo root) under `dir` whose removal is staged but not committed. */
+export async function stagedDeletions(root: string, dir: string): Promise<string[]> {
+  const out = await git(root, ["diff", "--cached", "--no-renames", "--diff-filter=D", "--name-only", "-z", "--", dir]).catch(() => "");
+  return out.split("\0").filter(Boolean);
+}
+
+/** The exact index entry of one file, and a way to put it back. */
+export async function indexEntry(root: string, file: string): Promise<() => Promise<unknown>> {
+  const found = /^(\d+) ([0-9a-f]+) 0\t([^\0]+)/.exec(await git(root, ["ls-files", "-s", "-z", "--full-name", "--", file]));
+  if (!found) return () => git(root, ["rm", "--cached", "-q", "-f", "--ignore-unmatch", "--", file]);
+  return () => git(root, ["update-index", "--add", "--cacheinfo", `${found[1]},${found[2]},${found[3]}`]);
 }
 
 /** One commit that touched a file, as seen by `git log --follow`. */

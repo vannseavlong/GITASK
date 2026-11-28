@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-28 · [Core] feat: create, start and close sprints
+- Owner: SNLRLONG
+- Task: Core-sprint-ops (T-0092) · Branch/PR: feat/sprint-ops
+- What changed: core functions to create, edit and start a sprint, put tasks in or out of it, set estimates, and close it, sending each unfinished task to the backlog or the next sprint. The close is checked first, all-or-nothing and one commit by pathspec. No screen or command uses them yet. Docs: `sprints.md`.
+- Needs: none
+
 ## 2026-11-28 · [Core] feat: read sprints from the Tasks folder
 - Owner: SNLRLONG
 - Task: Core-sprint-model (T-0091) · Branch/PR: feat/sprint-model

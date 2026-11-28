@@ -147,6 +147,7 @@ export function parseDependsOn(text: string | undefined, known: ReadonlySet<stri
 
 /** `S<n>` as written in a `Sprint` header and in a sprint file name. */
 export const SPRINT_ID = /^S[1-9]\d{0,5}$/;
+export const parseSprintNumber = (id: string): number | undefined => (SPRINT_ID.test(id) ? Number(id.slice(1)) : undefined);
 
 /** A number >= 0 with at most 2 decimals (estimate, capacity), otherwise undefined. */
 export function parseAmount(text: string | undefined): number | undefined {
