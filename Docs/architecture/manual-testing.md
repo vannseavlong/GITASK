@@ -193,7 +193,7 @@ pnpm --filter gitask-web serve
 - Light and dark theme; phone width (about 390 px) and desktop; no horizontal scroll.
 - The CLI list in "What's new" looks right and has the `gitask fields | field set` row.
 - Docs: **Add your own fields** (`/docs/custom-fields`) is in the sidebar under Guides; its JSON and commands match what you ran above; links from Views, Task format, People and CLI pages work.
-- Docs: **Plan, run and close a sprint** (`/docs/sprints`) is in the sidebar under Guides and matches what you saw in section 5. Its "coming in the next release" note is removed only at release.
+- Docs: **Plan, run and close a sprint** (`/docs/sprints`) is in the sidebar under Guides and matches what you saw in section 5.
 - Run Lighthouse on `/` (mobile): Accessibility 100 and no regression elsewhere.
 
 ## 8. Report

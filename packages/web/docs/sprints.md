@@ -6,10 +6,6 @@ slug: /sprints
 
 After this page you can plan a sprint, follow it on the board and close it. Everything stays in git as Markdown and JSON. There is no server.
 
-:::info
-Sprints are coming in the next release. They are not in 0.6.1.
-:::
-
 A **sprint** is a time box with a goal. The **backlog** here means tasks that are in no sprint and not done.
 
 ## 1. Turn sprints on

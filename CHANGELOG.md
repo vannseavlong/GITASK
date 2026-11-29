@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-29 · [Ops] release: v0.7.0
+- Owner: SNLRLONG
+- Task: release (sprints wave 1, web analytics) · Branch/PR: main
+- What changed: version 0.7.0 for the root, `gitask-cli` and `gitask-vscode` (`pnpm bump 0.7.0`). Ships sprints (core, CLI, board) and the privacy-first web analytics. Removed the "coming in the next release" note from the web sprint guide. Sprint and analytics tasks moved to `5-done/`.
+- Needs: tag `v0.7.0`, approve the `release` environment, then `pnpm deploy:web`
+
 ## 2026-11-28 · [Ext] feat: complete a sprint from the board
 - Owner: SNLRLONG
 - Task: Ext-sprint-complete (T-0096) · Branch/PR: feat/sprint-complete
