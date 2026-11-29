@@ -12,6 +12,7 @@
 - **Depends on:** CLI-open-command
 - **Touches:** `packages/vscode/src/extension.ts`, `packages/vscode/src/open-window.ts` (new, pure command builder), `packages/vscode/package.json` (command contribution), `packages/vscode/test`
 - **Sprint:** S1
+- **Estimate:** 2
 
 ## Goal
 Command "GITASK: Open in New Window" runs `gitask open <workspaceFolder>` with the bundled CLI if available, else `npx gitask-cli`. Clear error if Node is missing. With several workspace folders, ask which one. Optional board-header button runs the same command.
