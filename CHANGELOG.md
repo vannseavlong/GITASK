@@ -2,6 +2,48 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-29 · [Ops] feat: Ops-web-analytics
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ops-web-analytics.md
+- Branch/PR: `feat/web-analytics`
+- What changed: Count visits and key actions on gitask-me.web.app in Firebase Analytics (GA4), without personal data and without tracking local, preview or fork builds.
+
+## 2026-11-29 · [Ext] feat: Ext-sprint-scope
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-sprint-scope.md
+- Branch/PR: `feat/sprint-scope`
+- What changed: A sprint switcher (Active sprint · a chosen sprint · Backlog · All) that scopes all four views, plus a strip showing the sprint goal, dates, days left and progress.
+
+## 2026-11-29 · [Ext] feat: Ext-sprint-planning
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-sprint-planning.md
+- Branch/PR: `feat/sprint-planning`
+- What changed: A Sprint tab to plan and start a sprint: backlog beside the sprint, add or remove tasks, estimates, capacity, new/edit/start sprint.
+
+## 2026-11-29 · [Ext] feat: Ext-sprint-complete
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-sprint-complete.md
+- Branch/PR: `feat/sprint-complete`
+- What changed: Close a sprint from the board: see what is done, choose per unfinished task Backlog or Next sprint, confirm, and start planning the next sprint.
+
+## 2026-11-29 · [Core] feat: Core-sprint-ops
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Core-sprint-ops.md
+- Branch/PR: `feat/sprint-ops`
+- What changed: All sprint writes in core: create, edit, start, add/remove a task, set an estimate, and close a sprint with the unfinished tasks sent to the backlog or the next sprint. All-or-nothing, committed by pathspec.
+
+## 2026-11-29 · [Core] feat: Core-sprint-model
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Core-sprint-model.md
+- Branch/PR: `feat/sprint-model`
+- What changed: Read sprints: the `sprint` block of `Tasks/gitask.json`, sprint files in `Tasks/_sprints/S<n>.md`, and the `Sprint` / `Estimate` task headers, into the board payload. Read only; nothing writes yet.
+
+## 2026-11-29 · [CLI] feat: CLI-sprint
+- Owner: SNLRLONG
+- Task: Tasks/5-done/CLI-sprint.md
+- Branch/PR: `feat/cli-sprint`
+- What changed: Sprint commands for scripts, CI and agents.
+
 ## 2026-11-29 · [Ops] release: v0.7.0
 - Owner: SNLRLONG
 - Task: release (sprints wave 1, web analytics) · Branch/PR: main
