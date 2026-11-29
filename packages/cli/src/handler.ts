@@ -1,7 +1,7 @@
 // Message handling for `gitask serve`: the same WebviewMessage union the VS Code extension handles,
 // validated by the same `validateMessage`, applied through gitask-core. No http here, so it is testable alone.
 import { basename } from "node:path";
-import { addColumn, addSubtask, applySync, assignIds, createTask, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, loadBoard, moveTask, readGithubConfig, readPeople, readTaskBody, saveProject, serialQueue, setColumnColor, taskCreatedMessage, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, validateMessage, setTaskSprint } from "gitask-core";
+import { addColumn, addSubtask, applySync, assignIds, createTask, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, loadBoard, moveTask, readGithubConfig, readPeople, readTaskBody, saveCover, saveProject, serialQueue, setColumnColor, taskCreatedMessage, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, validateMessage, setTaskSprint } from "gitask-core";
 import type { ApplyOptions, HostMessage } from "gitask-core";
 import { taskActivityCached } from "gitask-core";
 import { buildPlan, confirmProblem, syncErrorMessage, syncResultMessage, toPlanView } from "../../vscode/src/github-plan.ts";
@@ -154,6 +154,13 @@ export function createHandler(o: HandlerOptions) {
           return { status: 200, reply: { type: "projectSaved", ok: true }, changed: true };
         } catch (e) {
           return { status: 200, reply: { type: "projectSaved", ok: false, error: `could not save the project header: ${(e as Error).message}` }, changed: false };
+        }
+      case "setCover":
+        try {
+          await saveCover(o.dir, m.cover, { commit });
+          return { status: 200, reply: { type: "coverSaved", ok: true }, changed: true };
+        } catch (e) {
+          return { status: 200, reply: { type: "coverSaved", ok: false, error: `could not save the cover: ${(e as Error).message}` }, changed: false };
         }
       case "setOwner":
       case "addPerson":

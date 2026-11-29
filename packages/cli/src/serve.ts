@@ -4,7 +4,7 @@ import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { watch, type FSWatcher } from "node:fs";
 import { networkInterfaces } from "node:os";
 import type { AddressInfo } from "node:net";
-import { LOGO_BODY_BYTES, readDefaultView, readLogoBytes, type BoardView } from "gitask-core";
+import { COVER_BODY_BYTES, LOGO_BODY_BYTES, readDefaultView, readLogoBytes, type BoardView } from "gitask-core";
 import { createHandler } from "./handler.ts";
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -222,7 +222,10 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
       // Only a logo upload may be larger than a normal message, and only when the client says so. A declared length over the
       // cap is refused before any byte is read; the message type is only known after parsing, so a larger body that is not a
       // `setProject` is refused right after (it never reaches the handler).
-      const max = req.headers["x-gitask-upload"] === "logo" ? LOGO_BODY_BYTES : MAX_BODY_BYTES;
+      // `X-Gitask-Upload: logo` goes with `setProject`, `X-Gitask-Upload: cover` with `setCover`; any other pairing stays at 64 KiB.
+      const upload = req.headers["x-gitask-upload"];
+      const allowedType = upload === "logo" ? "setProject" : upload === "cover" ? "setCover" : undefined;
+      const max = allowedType ? Math.max(LOGO_BODY_BYTES, COVER_BODY_BYTES) : MAX_BODY_BYTES;
       const declared = Number(req.headers["content-length"]);
       if (Number.isFinite(declared) && declared > max) { res.setHeader("Connection", "close"); return json(res, 413, { error: "body too large" }); }
       let size = 0;
@@ -234,7 +237,7 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
         const status = (e as { status?: number }).status ?? 400;
         return json(res, status, { error: status === 413 ? "body too large" : status === 408 ? "request timeout" : "malformed JSON" });
       }
-      if (size > MAX_BODY_BYTES && (raw as { type?: unknown } | null)?.type !== "setProject") return json(res, 413, { error: "body too large" });
+      if (size > MAX_BODY_BYTES && (raw as { type?: unknown } | null)?.type !== allowedType) return json(res, 413, { error: "body too large" });
       const r = await handler.handle(raw);
       if (r.changed) await push(true);
       return json(res, r.status, { ok: r.status === 200, reply: r.reply });

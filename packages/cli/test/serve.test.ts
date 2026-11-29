@@ -285,3 +285,25 @@ test("index page opens on the team defaultView; missing or unknown means overvie
   writeFileSync(join(tasks, "gitask.json"), '{"defaultView":"<script>"}');
   assert.equal(await view(), "overview");
 });
+
+test("setCover: a cover upload needs its own header and message type; other pairings keep the 64 KiB cap", async () => {
+  const { tasks, g } = workspace();
+  writeFileSync(join(tasks, "gitask.json"), "{}\n");
+  g("add", "-A"); g("commit", "-q", "-m", "cfg");
+  const s = await boot(tasks);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200 * 1024, 7)]);
+  const cover = { type: "setCover", cover: { type: "image", name: "b.png", data: png.toString("base64"), position: "top" } };
+  const tooBig = async (m: unknown, h: Record<string, string> = {}) => { try { return (await post(s, m, h)).status === 413; } catch (e) { return ["ECONNRESET", "EPIPE"].includes(String((e as NodeJS.ErrnoException).code)); } };
+  assert.ok(await tooBig(cover), "no header: normal cap");
+  assert.ok(await tooBig(cover, { "X-Gitask-Upload": "logo" }), "logo header does not cover setCover");
+  assert.ok(await tooBig({ type: "setProject", logo: { name: "l.png", data: png.toString("base64") } }, { "X-Gitask-Upload": "cover" }), "cover header does not cover setProject");
+  const ok = await post(s, cover, { "X-Gitask-Upload": "cover" });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(JSON.parse(ok.body).reply, { type: "coverSaved", ok: true });
+  assert.match(g("show", "--name-only", "--format=", "HEAD"), /Tasks\/cover-[0-9a-f]{16}\.png/);
+  const svg = await post(s, { type: "setCover", cover: { type: "image", name: "x.svg", data: "AAAA" } }, { "X-Gitask-Upload": "cover" });
+  assert.equal(svg.status, 400);
+  const fake = await post(s, { type: "setCover", cover: { type: "image", name: "f.png", data: Buffer.from("<html>pad").toString("base64") } }, { "X-Gitask-Upload": "cover" });
+  assert.equal(JSON.parse(fake.body).reply.ok, false);
+  assert.match(JSON.stringify(JSON.parse(fake.body).reply), /not a valid png/);
+});

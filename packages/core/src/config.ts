@@ -1,11 +1,11 @@
 import { constants } from "node:fs";
 import { open, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import type { Project, ProjectLayout, ProjectLogo } from "./types.ts";
+import type { Project, ProjectCover, ProjectLayout, ProjectLogo } from "./types.ts";
 import { gitAdd, gitCommitPaths, gitRm, hasLocalChanges, isTracked, repoRoot } from "./git.ts";
 import { fillTemplate } from "./template.ts";
 import { assertRegularFile } from "./taskfile.ts";
-import { LOGO_TYPES, MAX_LOGO_BYTES, MAX_SUBTITLE, MAX_TITLE, PROJECT_ENUMS as ENUMS, PROJECT_LAYOUT_DEFAULTS, UNSAFE_TEXT, cleanText } from "./project-rules.ts";
+import { COVER_POSITIONS, COVER_TYPES, MAX_COVER_BYTES, type CoverPosition, type StoredCover, LOGO_TYPES, MAX_LOGO_BYTES, MAX_SUBTITLE, MAX_TITLE, PROJECT_ENUMS as ENUMS, PROJECT_LAYOUT_DEFAULTS, UNSAFE_TEXT, cleanText } from "./project-rules.ts";
 export { LOGO_TYPES, MAX_LOGO_BYTES, PROJECT_LAYOUT_DEFAULTS };
 
 const MAX_LOGO_PATH = 255;
@@ -168,13 +168,22 @@ export async function readGithubConfig(dir: string): Promise<GithubConfig | unde
  * This does not touch the disk; `resolveLogo` does.
  */
 export function isLogoPath(v: unknown): v is string {
+  return isImagePath(v, LOGO_TYPES);
+}
+
+/** Same syntax rules as a logo path, for a cover: only png, jpg, jpeg and webp. */
+export function isCoverPath(v: unknown): v is string {
+  return isImagePath(v, COVER_TYPES);
+}
+
+function isImagePath(v: unknown, types: Readonly<Record<string, string>>): v is string {
   if (typeof v !== "string" || !v || v.length > MAX_LOGO_PATH) return false;
   if (v.startsWith("/") || v.includes("\\") || v.includes(":") || UNSAFE_TEXT.test(v)) return false;
   const parts = v.split("/");
   if (parts.some((p) => !p || p === "." || p === "..")) return false;
   const last = parts[parts.length - 1];
   const dot = last.lastIndexOf(".");
-  return dot > 0 && Object.hasOwn(LOGO_TYPES, last.slice(dot + 1).toLowerCase());
+  return dot > 0 && Object.hasOwn(types, last.slice(dot + 1).toLowerCase());
 }
 
 /**
@@ -183,20 +192,38 @@ export function isLogoPath(v: unknown): v is string {
  * non-empty and at most `MAX_LOGO_BYTES`. Bytes are never read.
  */
 export async function resolveLogo(dir: string, logo: string): Promise<ProjectLogo> {
-  if (!isLogoPath(logo)) throw new Error("logo must be a relative path to a png, jpg, webp, gif or svg file inside Tasks/");
-  const file = resolve(dir, ...logo.split("/"));
+  const r = await resolveImage(dir, logo, { label: "logo", list: "png, jpg, webp, gif or svg", types: LOGO_TYPES, max: MAX_LOGO_BYTES });
+  return { path: logo, mime: r.mime, version: r.version };
+}
+
+/** Check a cover image on disk (same rules as `resolveLogo`, but png, jpg and webp only). */
+export async function resolveCover(dir: string, path: string): Promise<{ path: string; mime: string; version: string }> {
+  const r = await resolveImage(dir, path, { label: "cover", list: "png, jpg or webp", types: COVER_TYPES, max: MAX_COVER_BYTES });
+  return { path, mime: r.mime, version: r.version };
+}
+
+interface ImageKind {
+  label: string;
+  list: string;
+  types: Readonly<Record<string, string>>;
+  max: number;
+}
+
+async function resolveImage(dir: string, rel0: string, k: ImageKind): Promise<{ mime: string; version: string }> {
+  if (!isImagePath(rel0, k.types)) throw new Error(`${k.label} must be a relative path to a ${k.list} file inside Tasks/`);
+  const file = resolve(dir, ...rel0.split("/"));
   const rel = relative(resolve(dir), file);
-  if (rel.startsWith("..") || isAbsolute(rel)) throw new Error("logo is outside the Tasks folder");
+  if (rel.startsWith("..") || isAbsolute(rel)) throw new Error(`${k.label} is outside the Tasks folder`);
   let st;
   try {
     st = await assertRegularFile(file, dir);
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
-    throw new Error(code === "ENOENT" ? "logo file not found" : `logo rejected: ${(e as Error).message}`);
+    throw new Error(code === "ENOENT" ? `${k.label} file not found` : `${k.label} rejected: ${(e as Error).message}`);
   }
-  if (!st || st.size === 0) throw new Error("logo file is empty");
-  if (st.size > MAX_LOGO_BYTES) throw new Error(`logo is larger than ${MAX_LOGO_BYTES / 1024} KiB`);
-  return { path: logo, mime: LOGO_TYPES[logo.slice(logo.lastIndexOf(".") + 1).toLowerCase()], version: `${Math.trunc(st.mtimeMs)}-${st.size}` };
+  if (!st || st.size === 0) throw new Error(`${k.label} file is empty`);
+  if (st.size > k.max) throw new Error(`${k.label} is larger than ${k.max / 1024} KiB`);
+  return { mime: k.types[rel0.slice(rel0.lastIndexOf(".") + 1).toLowerCase()], version: `${Math.trunc(st.mtimeMs)}-${st.size}` };
 }
 
 /**
@@ -208,18 +235,32 @@ export async function resolveLogo(dir: string, logo: string): Promise<ProjectLog
 export async function readLogoBytes(dir: string): Promise<{ bytes: Buffer; mime: string } | undefined> {
   const logo = (await readProject(dir))?.logo;
   if (!logo) return undefined;
-  const checked = await resolveLogo(dir, logo.path);
-  // O_NOFOLLOW: a symlink put in place after `resolveLogo` is refused by the open itself (no-op flag on Windows).
+  return readImageBytes(dir, await resolveLogo(dir, logo.path), MAX_LOGO_BYTES);
+}
+
+/**
+ * The bytes of the configured cover image, for a host to serve. Same checks as `readLogoBytes` (re-validated now, regular
+ * file, `O_NOFOLLOW`, real path inside `dir`, same inode as the open handle, size cap on the open handle). No path argument.
+ * `undefined` when the cover is not an image; throws when the configured image is not valid.
+ */
+export async function readCoverBytes(dir: string): Promise<{ bytes: Buffer; mime: string; position: CoverPosition } | undefined> {
+  const cover = (await readProject(dir))?.cover;
+  if (!cover || cover.type !== "image") return undefined;
+  const r = await readImageBytes(dir, await resolveCover(dir, cover.path), MAX_COVER_BYTES);
+  return r && { ...r, position: cover.position };
+}
+
+async function readImageBytes(dir: string, checked: { path: string; mime: string }, max: number): Promise<{ bytes: Buffer; mime: string } | undefined> {
+  // O_NOFOLLOW: a symlink put in place after the check is refused by the open itself (no-op flag on Windows).
   const fh = await open(resolve(dir, ...checked.path.split("/")), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const st = await fh.stat();
-    if (!st.isFile() || st.size === 0 || st.size > MAX_LOGO_BYTES) return undefined;
+    if (!st.isFile() || st.size === 0 || st.size > max) return undefined;
     if (!(await openedUnder(dir, resolve(dir, ...checked.path.split("/")), st))) return undefined;
-    const buf = Buffer.alloc(MAX_LOGO_BYTES + 1);
+    const buf = Buffer.alloc(max + 1);
     const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
-    if (bytesRead === 0 || bytesRead > MAX_LOGO_BYTES) return undefined;
-    const bytes = buf.subarray(0, bytesRead);
-    return { bytes, mime: checked.mime };
+    if (bytesRead === 0 || bytesRead > max) return undefined;
+    return { bytes: buf.subarray(0, bytesRead), mime: checked.mime };
   } finally {
     await fh.close();
   }
@@ -263,7 +304,20 @@ export interface ParsedProject {
   title?: string;
   subtitle?: string;
   logo?: string;
+  /** Syntax-checked only: an image cover's file is not looked at until `readProject`. */
+  cover?: StoredCover;
   layout: ProjectLayout;
+}
+
+/** The cover block, or undefined when it is not a valid `{type:"color"|"image"}` object. Colours are stored lower-case. */
+function parseCover(v: unknown): StoredCover | undefined {
+  if (!isRecord(v)) return undefined;
+  if (v.type === "color") return isColor(v.value) ? { type: "color", value: v.value.toLowerCase() } : undefined;
+  if (v.type === "image" && isCoverPath(v.path)) {
+    const pos = typeof v.position === "string" && (COVER_POSITIONS as readonly string[]).includes(v.position) ? (v.position as CoverPosition) : "center";
+    return { type: "image", path: v.path, position: pos };
+  }
+  return undefined;
 }
 
 /** Parse the `project` block. Anything wrong falls back to a default or is dropped; never throws. */
@@ -282,6 +336,8 @@ export function parseProject(text: string): ParsedProject {
   if (title) out.title = title;
   if (subtitle) out.subtitle = subtitle;
   if (isLogoPath(p.logo)) out.logo = p.logo;
+  const cover = parseCover(p.cover);
+  if (cover) out.cover = cover;
   return out;
 }
 
@@ -298,7 +354,7 @@ export async function readProject(dir: string): Promise<Project | undefined> {
   } catch {
     return undefined;
   }
-  const { logo: logoPath, ...rest } = parsed;
+  const { logo: logoPath, cover: storedCover, ...rest } = parsed;
   const project: Project = rest;
   if (logoPath) {
     try {
@@ -307,7 +363,33 @@ export async function readProject(dir: string): Promise<Project | undefined> {
       /* broken or hostile logo: show the project without it */
     }
   }
-  return project.title || project.subtitle || project.logo ? project : undefined;
+  if (storedCover?.type === "color") project.cover = storedCover;
+  else if (storedCover) {
+    try {
+      const r = await resolveCover(dir, storedCover.path);
+      project.cover = { type: "image", path: r.path, position: storedCover.position, mime: r.mime, version: r.version };
+    } catch {
+      /* broken or hostile cover: show the project without it */
+    }
+  }
+  return project.title || project.subtitle || project.logo || project.cover ? project : undefined;
+}
+
+/** A cover for the file: a colour as `#rrggbb` lower-case, or an image that passes `resolveCover`. Throws otherwise. */
+async function checkedCover(dir: string, input: unknown): Promise<StoredCover> {
+  if (!isRecord(input)) throw new Error("cover must be an object");
+  const cover = input;
+  if (cover.type === "color") {
+    if (Object.keys(cover).some((k) => k !== "type" && k !== "value") || !isColor(cover.value)) throw new Error("cover colour must be #rrggbb");
+    return { type: "color", value: cover.value.toLowerCase() };
+  }
+  if (cover.type === "image") {
+    if (Object.keys(cover).some((k) => k !== "type" && k !== "path" && k !== "position")) throw new Error("unknown cover field");
+    if (typeof cover.position !== "string" || !(COVER_POSITIONS as readonly string[]).includes(cover.position)) throw new Error(`cover position must be one of ${COVER_POSITIONS.join(", ")}`);
+    if (typeof cover.path !== "string") throw new Error("cover image needs a path");
+    return { type: "image", path: (await resolveCover(dir, cover.path)).path, position: cover.position as CoverPosition };
+  }
+  throw new Error("cover type must be color or image");
 }
 
 /** Fields `setProject` changes: `undefined` leaves a field alone, `null` clears it. */
@@ -315,6 +397,8 @@ export interface ProjectInput {
   title?: string | null;
   subtitle?: string | null;
   logo?: string | null;
+  /** `null` removes the cover. An image path must pass `resolveCover`. */
+  cover?: StoredCover | null;
   layout?: Partial<ProjectLayout>;
 }
 
@@ -340,7 +424,7 @@ export const PROJECT_MESSAGE = "board: update project settings";
  */
 export async function setProject(dir: string, input: ProjectInput, opts: ProjectOptions = {}): Promise<{ committed: boolean }> {
   if (!isRecord(input)) throw new Error("project settings must be an object");
-  for (const k of Object.keys(input)) if (!["title", "subtitle", "logo", "layout"].includes(k)) throw new Error(`Unknown project field: ${k}`);
+  for (const k of Object.keys(input)) if (!["title", "subtitle", "logo", "cover", "layout"].includes(k)) throw new Error(`Unknown project field: ${k}`);
 
   const patch = new Map<string, unknown>(); // field -> value, or undefined to delete
   for (const [k, max] of [["title", MAX_TITLE], ["subtitle", MAX_SUBTITLE]] as const) {
@@ -349,6 +433,8 @@ export async function setProject(dir: string, input: ProjectInput, opts: Project
   }
   const logo: unknown = input.logo;
   if (logo !== undefined) patch.set("logo", logo === null ? undefined : (await resolveLogo(dir, logo as string)).path);
+
+  if (input.cover !== undefined) patch.set("cover", input.cover === null ? undefined : await checkedCover(dir, input.cover));
 
   const layoutPatch = new Map<string, unknown>();
   if (input.layout !== undefined) {
