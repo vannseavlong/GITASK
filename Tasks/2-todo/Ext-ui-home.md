@@ -11,6 +11,7 @@
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, design mockup (Home artboard), `Docs/architecture/ui.md`
 - **Depends on:** CLI-multi-project-server, Core-project-summary, Ext-ui-project-switcher
 - **Touches:** `packages/ui/src/home/` (new), `packages/ui/src/shell/App.tsx`, `packages/ui/src/host/http-host.ts` (home stream), mock host fixtures
+- **Sprint:** S1
 
 ## Goal
 Planner-style Home, multi-project mode only: left nav (Home, My tasks + count, projects, Add project); greeting, totals line, "Search all projects" (title and ID, grouped by project); four stat tiles; responsive project card grid (cover banner, logo or initial, name, path, stacked status bar with aria-label, open/late/done, avatars, last activity, kebab: Open, Change cover, Rename, Remove from list; missing = badge, not clickable); "My tasks across projects" table (ID, Task, Project, Status, Due; Due soon / All filters; overdue red; row opens that task's detail in its project); "Me" picker in localStorage.
