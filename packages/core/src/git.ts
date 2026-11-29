@@ -132,3 +132,12 @@ export async function fileHistory(cwd: string, file: string): Promise<FileChange
   }
   return changes;
 }
+
+/** Committer time (ISO 8601) of the newest commit touching `path`, or undefined (no commits, untracked, not a repo). Read-only. */
+export async function lastCommitTime(cwd: string, path: string): Promise<string | undefined> {
+  try {
+    return (await git(cwd, ["log", "-1", "--format=%cI", "--", path])) || undefined;
+  } catch {
+    return undefined;
+  }
+}

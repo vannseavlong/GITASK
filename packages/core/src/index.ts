@@ -37,6 +37,8 @@ export { addSubtask, editSubtask, deleteSubtask, setSubtaskAssignee, setSubtaskL
 export type { SubtaskOptions, SubtaskResult } from "./subtasks.ts";
 export { updateTask, editTaskText, isRealDay, EDIT_TASK_MESSAGE, MAX_TITLE, MAX_CLAIMED, TIERS } from "./taskedit.ts";
 export type { TaskPatch, TaskEditOptions, TaskEditResult } from "./taskedit.ts";
+export { projectSummary, weekOf, initialsOf } from "./project-summary.ts";
+export type { ProjectSummary, MissingSummary, SummaryColumn, SummaryPerson, SummaryOptions, MyTask } from "./project-summary.ts";
 export { buildReport, reportDate, inReportRange, UNASSIGNED_KEY, UNASSIGNED_NAME } from "./report.ts";
 export type { Report, ReportOptions, ReportTask, ReportSubtask, ReportSummary, PersonRow, ReportDateField, DateSource, Timeliness } from "./report.ts";
 export { loadReportHeader, renderHtml, renderMarkdown, renderCsv, escapeHtml, escapeMd, csvCell, CSV_HEADER } from "./report-render.ts";
