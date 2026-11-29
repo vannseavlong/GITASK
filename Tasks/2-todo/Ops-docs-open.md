@@ -11,6 +11,7 @@
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`
 - **Depends on:** all other tasks of the plan
 - **Touches:** `Docs/architecture/serve.md`, `Docs/architecture/config.md`, `Docs/architecture/ui.md` (links only), `packages/web/docs/open-and-home.md` (new), `packages/web/static/img/` (screenshots), `README.md` (CLI section), `CHANGELOG.md`
+- **Sprint:** S1
 
 ## Goal
 Document multi-project mode (server.json, projects.json, new endpoints, security notes), `project.cover`, a "gitask open and Home" page with new screenshots, the README CLI section, and the changelog. Use the `docs-writer` skill.
