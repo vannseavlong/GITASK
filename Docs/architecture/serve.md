@@ -2,6 +2,8 @@
 
 `gitask serve [--port 4173] [--host 127.0.0.1] [--dir Tasks] [--no-open] [--no-commit]` serves the React UI ([ui.md](ui.md)) in a browser. Code: `packages/cli/src/serve.ts` (http), `packages/cli/src/handler.ts` (messages), `packages/ui/src/host/http-host.ts` (browser side, same `Host` interface as VS Code).
 
+`gitask serve --multi [--port <n>] [--idle-exit <minutes>]` is the shared server behind `gitask open`: one process for many projects ([Multi-project mode](#multi-project-mode)). Plain `gitask serve` is unchanged by it.
+
 The UI bundle is inlined into `dist/gitask.js` by esbuild (`--loader:.js=text`), so `npx gitask serve` needs no other files. `pnpm build` builds `packages/ui` first.
 
 ## Security model
@@ -32,3 +34,31 @@ The server can write to the repo (move, delete, commit), so it is closed by defa
 | `GET /api/events` | Server-Sent Events: `event: board` on connect and after any change under the Tasks dir (`fs.watch`, 150 ms debounce, unchanged boards are not re-sent) |
 
 Message shapes: [ui.md](ui.md) and `packages/core/src/protocol.ts`. Browser differences: `open` is ignored (a browser cannot open an editor), `new` creates `New-task-<timestamp>` from the template, `view` is kept in `localStorage`.
+
+## Multi-project mode
+
+`gitask serve --multi` (code: `packages/cli/src/multi-server.ts`, `projects.ts`, `server-state.ts`, and the `multi` option of `startServer`) serves every registered project from one loopback server. All security rules above apply unchanged: `127.0.0.1` only (`--host` other than that is refused), token, Host and Origin checks, CSP, body caps, connection and SSE limits (the 20-stream limit counts board and Home streams together).
+
+**State** lives in `~/.gitask/` (`GITASK_HOME` overrides it; Windows `%USERPROFILE%\.gitask`), folder `0700`, files written to a temp file and renamed, mode `0600`:
+
+| File | Content |
+|---|---|
+| `server.json` | `{ pid, port, token, version, startedAt }`, written after the server listens, removed when it closes (only if it is still this server's) |
+| `projects.json` | `[{ id, name, root, tasksDir, addedAt, order, cover? }]`; `cover` is `{ type: "color", value }` only: a colour kept on this machine that wins over the repo's cover ([config.md](config.md#cover)) |
+
+A client reuses `server.json` only after `liveServer(version)`: the pid is alive, `GET /api/health` with the token answers `{ ok, version, pid }` for the same version and pid. Otherwise the file is deleted and a fresh server is started. A second `--multi` server is refused while one is live. The port is `--port`, else 4173, else any free port.
+
+**Project ids** are the first 10 hex characters of sha256 of the real root and Tasks folder; they carry no path. Every project-scoped endpoint takes `project=<id>` (query, or header `X-Gitask-Project`): `/api/board`, `/api/message`, `/api/taskBody`, `/api/logo`, `/api/cover`, `/api/events`, `/api/report`. A missing or malformed id is `400`, an unknown or missing-on-disk project `404`. Each project has its own handler (created on first use), so its messages run one at a time and `validateMessage` only accepts paths inside that project's Tasks folder: a message for A cannot touch B.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/health` | `{ ok, version, pid }` (token needed) |
+| `GET /api/projects` | the registry: `{ projects: [{ id, name, path, order, missing, cover? }] }` |
+| `POST /api/projects/add { path, dir? }` | registers a project. The path must be an existing folder inside a git repo whose Tasks folder (`dir`, default `Tasks`, one plain name) exists and is not a symlink; nothing is created. The CLI and the UI's typed "Add project" both use it; there is no endpoint that lists folders. `400` with the reason otherwise; adding the same project again changes nothing |
+| `POST /api/projects/rename { id, name }`, `reorder { ids }`, `remove { id }` | registry edits. Removing never touches files |
+| `POST /api/projects/cover { id, cover }` | sets (`{ type: "color", value }`) or clears (`null`) the local colour |
+| `GET /api/home?me=` | one summary per project (`projectSummary` in core) plus totals. A missing or broken project is `{ id, name, path, order, missing: true }` and never fails the response. `me` defaults to each repo's `git config user.name` |
+| `GET /api/events?scope=home` | SSE `event: home` with the same payload, debounced; sent on connect and when any project changes |
+| `GET /api/cover?project=` | the cover image (`readCoverBytes`), served like the logo: fixed `Content-Type`, `nosniff`, `default-src 'none'; sandbox`; the token may come in the query. Also available in plain `gitask serve` |
+
+A project's Tasks folder is watched only while one of its board streams is open and stops when the last one leaves. While a Home stream is open every registered folder is watched. A project whose folder disappears shows as missing; it never crashes the server. `--idle-exit <minutes>` stops the process when nothing has been requested and no stream has been open for that long (off by default).

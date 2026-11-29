@@ -4,8 +4,10 @@ import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { watch, type FSWatcher } from "node:fs";
 import { networkInterfaces } from "node:os";
 import type { AddressInfo } from "node:net";
-import { COVER_BODY_BYTES, LOGO_BODY_BYTES, readDefaultView, readLogoBytes, type BoardView } from "gitask-core";
+import { existsSync } from "node:fs";
+import { COVER_BODY_BYTES, LOGO_BODY_BYTES, projectSummary, readCoverBytes, readDefaultView, readLogoBytes, type BoardView } from "gitask-core";
 import { createHandler } from "./handler.ts";
+import { ProjectError, gitUserName, type ProjectEntry, type ProjectStore } from "./projects.ts";
 
 export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_SSE_CLIENTS = 20;
@@ -25,8 +27,22 @@ export interface UiAssets {
   icon?: { svg: string; png: Buffer };
 }
 
+/** Multi-project mode (`gitask serve --multi`, `gitask open`): one server, many projects from a registry. */
+export interface MultiOptions {
+  store: ProjectStore;
+  version: string;
+  /** "Today" as `YYYY-MM-DD` (tests fix it). */
+  today?: () => string;
+}
+
 export interface ServeOptions {
-  dir: string;
+  /** Tasks folder of the one project (plain `gitask serve`). Omit with `multi`. */
+  dir?: string;
+  multi?: MultiOptions;
+  /** Stop after this long with no request and no open stream; `onIdle` is then called (the CLI exits). */
+  idleExitMs?: number;
+  idleCheckMs?: number;
+  onIdle?: () => void;
   port?: number;
   host?: string;
   commit?: boolean;
@@ -51,6 +67,8 @@ export interface RunningServer {
   token: string;
   port: number;
   host: string;
+  /** How many Tasks folders are being watched right now (tests: a multi-mode folder is watched only while a stream is open). */
+  watching(): number;
   close(): Promise<void>;
 }
 
@@ -78,11 +96,11 @@ function allowedHosts(host: string, port: number): Set<string> {
  */
 export const THEME_INIT = '(function(){try{var s={};try{s=JSON.parse(localStorage.getItem("gitask.theme"))||{}}catch(e){}var r=document.documentElement,m=s.mode,H=/^#[0-9a-fA-F]{6}$/;if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";r.setAttribute("data-theme",m);r.classList.toggle("dark",m==="dark");r.style.setProperty("color-scheme",m);var t=s.tokens||{},V={primary:["--primary","--ring","--progress"],accent:["--accent"],background:["--background"],card:["--card","--popover"],border:["--border","--input-border"]};for(var k in V)if(Object.prototype.hasOwnProperty.call(t,k)&&H.test(t[k]))for(var i=0;i<V[k].length;i++)r.style.setProperty(V[k][i],t[k]);}catch(e){}})();';
 
-function indexHtml(nonce: string, view: BoardView): string {
+function indexHtml(nonce: string, view: BoardView, multi = false): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GITASK</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/ui.css"><script nonce="${nonce}">${THEME_INIT}</script></head>
-<body><div id="root" data-nonce="${nonce}" data-initial-view="${view}"></div>
+<body><div id="root" data-nonce="${nonce}" data-initial-view="${view}"${multi ? ' data-mode="multi"' : ""}></div>
 <script type="module" nonce="${nonce}" src="/ui.js"></script></body></html>`;
 }
 
@@ -106,8 +124,22 @@ function readBody(req: IncomingMessage, timeoutMs = BODY_TIMEOUT_MS, maxBytes = 
 export function startServer(o: ServeOptions): Promise<RunningServer> {
   const host = o.host ?? "127.0.0.1";
   const token = o.token ?? randomBytes(32).toString("hex");
-  const handler = createHandler({ dir: o.dir, commit: o.commit, owner: o.owner });
-  const clients = new Set<ServerResponse>();
+  const multi = o.multi;
+  if (!multi && !o.dir) throw new Error("startServer needs a dir or multi");
+  // One context per project: its handler (which serialises that project's messages), open streams and watcher. Plain
+  // `gitask serve` has exactly one, with id "", watched from startup. In multi mode contexts are created on first use and
+  // a project's Tasks folder is watched only while a stream of it is open.
+  interface Ctx { id: string; dir: string; handler: ReturnType<typeof createHandler>; clients: Set<ServerResponse>; lastBoard: string; watcher?: FSWatcher; timer?: NodeJS.Timeout }
+  const newCtx = (id: string, dir: string): Ctx => ({ id, dir, handler: createHandler({ dir, commit: o.commit, owner: o.owner }), clients: new Set(), lastBoard: "" });
+  const ctxs = new Map<string, Ctx>();
+  const single = multi ? undefined : newCtx("", o.dir!);
+  if (single) ctxs.set("", single);
+  const homeClients = new Set<ServerResponse>();
+  const homeWatchers = new Map<string, FSWatcher>();
+  let homeTimer: NodeJS.Timeout | undefined;
+  let lastHome = "";
+  let lastSeen = Date.now();
+  const sseCount = () => homeClients.size + [...ctxs.values()].reduce((n, c) => n + c.clients.size, 0);
   const codes = new Map<string, number>(); // one-time code -> expiry (ms)
   const issueCode = (): string => {
     const now = Date.now();
@@ -124,7 +156,6 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
     for (const c of [...codes.keys()]) if (safeEqual(c, given)) codes.delete(c);
     return hit;
   };
-  let lastBoard = "";
   let hosts = new Set<string>();
   let origins = new Set<string>();
 
@@ -135,22 +166,119 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
     if (status === 408) res.on("finish", () => res.socket?.destroy()); // the client stalled mid-body: drop the connection
   };
 
-  async function push(force = false): Promise<void> {
-    if (!clients.size && !force) return;
+  async function push(ctx: Ctx, force = false): Promise<void> {
+    if (!ctx.clients.size && !force) return;
     let text: string;
     try {
-      text = JSON.stringify(await handler.board());
+      text = JSON.stringify(await ctx.handler.board());
     } catch (e) {
       text = "";
-      const msg = JSON.stringify({ type: "error", message: `Cannot read ${o.dir}: ${(e as Error).message}` });
-      for (const c of clients) c.write(`event: message\ndata: ${msg}\n\n`);
+      const msg = JSON.stringify({ type: "error", message: `Cannot read ${ctx.dir}: ${(e as Error).message}` });
+      for (const c of ctx.clients) c.write(`event: message\ndata: ${msg}\n\n`);
     }
-    if (!text || (text === lastBoard && !force)) return;
-    lastBoard = text;
-    for (const c of clients) c.write(`event: board\ndata: ${text}\n\n`);
+    if (!text || (text === ctx.lastBoard && !force)) return;
+    ctx.lastBoard = text;
+    for (const c of ctx.clients) c.write(`event: board\ndata: ${text}\n\n`);
+  }
+
+  function startWatch(ctx: Ctx): void {
+    if (ctx.watcher) return;
+    try {
+      ctx.watcher = watch(ctx.dir, { recursive: true }, (_ev, name) => {
+        if (name && !/\.(md|json)$/.test(String(name))) return;
+        clearTimeout(ctx.timer);
+        ctx.timer = setTimeout(() => { void push(ctx); scheduleHome(); }, o.debounceMs ?? 150);
+      });
+      ctx.watcher.on("error", () => undefined);
+    } catch { /* no watcher: the browser still gets a fresh board after each action */ }
+  }
+  function stopWatch(ctx: Ctx): void {
+    clearTimeout(ctx.timer);
+    ctx.watcher?.close();
+    ctx.watcher = undefined;
+  }
+  function dropCtx(id: string): void {
+    const c = ctxs.get(id);
+    if (!c) return;
+    stopWatch(c);
+    for (const r of c.clients) r.end();
+    ctxs.delete(id);
+  }
+
+  /** The context a project-scoped request is about, or the error to answer with. */
+  function ctxFor(req: IncomingMessage, url: URL): Ctx | { status: number; error: string } {
+    if (!multi) return single!;
+    const id = url.searchParams.get("project") ?? String(req.headers["x-gitask-project"] ?? "");
+    if (!/^[0-9a-f]{10}$/.test(id)) return { status: 400, error: "project is required" };
+    const entry = multi.store.get(id);
+    if (!entry) return { status: 404, error: "unknown project" };
+    if (!existsSync(entry.tasksDir)) { dropCtx(id); return { status: 404, error: "project is missing" }; }
+    let c = ctxs.get(id);
+    if (c && c.dir !== entry.tasksDir) { dropCtx(id); c = undefined; }
+    if (!c) { c = newCtx(id, entry.tasksDir); ctxs.set(id, c); }
+    return c;
+  }
+
+  // ---- Home (multi mode): one summary per project, pushed on a separate stream ----
+  const today = (): string => multi?.today?.() ?? new Date().toLocaleDateString("sv-SE"); // local date, YYYY-MM-DD
+  const meCache = new Map<string, { at: number; name: string }>();
+  async function meFor(p: ProjectEntry, given?: string): Promise<string> {
+    if (given) return given;
+    const hit = meCache.get(p.root);
+    if (hit && Date.now() - hit.at < 60_000) return hit.name;
+    const name = await gitUserName(p.root);
+    meCache.set(p.root, { at: Date.now(), name });
+    return name;
+  }
+  async function buildHome(me?: string): Promise<unknown> {
+    const list = multi!.store.list();
+    const out: unknown[] = [];
+    for (let i = 0; i < list.length; i += 4) {
+      out.push(...(await Promise.all(list.slice(i, i + 4).map(async (p) => {
+        const base = { id: p.id, name: p.name, path: p.root, order: p.order };
+        try {
+          if (!existsSync(p.tasksDir)) return { ...base, missing: true as const };
+          const s = await projectSummary(p.tasksDir, { today: today(), me: await meFor(p, me) });
+          if (s.missing) return { ...base, missing: true as const };
+          return { ...base, ...s, ...(p.cover ? { cover: p.cover, localCover: true } : {}) };
+        } catch {
+          return { id: p.id, name: p.name, path: p.root, order: p.order, missing: true as const };
+        }
+      }))));
+    }
+    const live = out.filter((p) => !(p as { missing?: boolean }).missing) as { open: number; late: number; dueThisWeek: number; doneThisWeek: number }[];
+    const sum = (k: "open" | "late" | "dueThisWeek" | "doneThisWeek") => live.reduce((n, p) => n + p[k], 0);
+    return { projects: out, totals: { projects: list.length, open: sum("open"), late: sum("late"), dueThisWeek: sum("dueThisWeek"), doneThisWeek: sum("doneThisWeek") } };
+  }
+  async function pushHome(force = false): Promise<void> {
+    if (!multi || (!homeClients.size && !force)) return;
+    let text: string;
+    try { text = JSON.stringify(await buildHome()); } catch { return; }
+    if (text === lastHome && !force) return;
+    lastHome = text;
+    for (const c of homeClients) c.write(`event: home\ndata: ${text}\n\n`);
+  }
+  function scheduleHome(): void {
+    if (!homeClients.size) return;
+    clearTimeout(homeTimer);
+    homeTimer = setTimeout(() => void pushHome(), o.debounceMs ?? 150);
+  }
+  /** While a Home stream is open every registered project's Tasks folder is watched; the watchers close with the last stream. */
+  function syncHomeWatchers(): void {
+    const want = homeClients.size && multi ? multi.store.list() : [];
+    for (const [id, w] of homeWatchers) if (!want.some((p) => p.id === id)) { w.close(); homeWatchers.delete(id); }
+    for (const p of want) {
+      if (homeWatchers.has(p.id) || !existsSync(p.tasksDir)) continue;
+      try {
+        const w = watch(p.tasksDir, { recursive: true }, (_ev, name) => { if (!name || /\.(md|json)$/.test(String(name))) scheduleHome(); });
+        w.on("error", () => undefined);
+        homeWatchers.set(p.id, w);
+      } catch { /* that project simply does not live-update */ }
+    }
   }
 
   async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    lastSeen = Date.now();
     // 1. Host and Origin must be the address we bound (blocks DNS rebinding and other web pages).
     if (!req.headers.host || !hosts.has(req.headers.host.toLowerCase())) return json(res, 403, { error: "bad host" });
     const origin = req.headers.origin;
@@ -164,9 +292,12 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
       const csp = (nonce: string) => `default-src 'none'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
       if (path === "/" || path === "/index.html") {
         const nonce = randomBytes(16).toString("base64");
-        const view = await readDefaultView(o.dir); // team default; a view the browser remembers still wins (UI state)
+        // team default; a view the browser remembers still wins (UI state). Multi mode: the default of the project named in the URL, if any.
+        let tasks = o.dir;
+        if (multi) { const e = multi.store.get(url.searchParams.get("project") ?? ""); tasks = e && existsSync(e.tasksDir) ? e.tasksDir : undefined; }
+        const view = tasks ? await readDefaultView(tasks) : "overview";
         res.writeHead(200, { ...baseHeaders, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp(nonce) });
-        return void res.end(indexHtml(nonce, view));
+        return void res.end(indexHtml(nonce, view, !!multi));
       }
       if (path === "/ui.js") { res.writeHead(200, { ...baseHeaders, "Content-Type": "text/javascript; charset=utf-8" }); return void res.end(o.assets.js); }
       if (path === "/ui.css") { res.writeHead(200, { ...baseHeaders, "Content-Type": "text/css; charset=utf-8" }); return void res.end(o.assets.css); }
@@ -188,32 +319,57 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
 
     // 2. Every API request needs the token (header; query only for SSE, which cannot set headers).
     if (!path.startsWith("/api/")) return json(res, 404, { error: "not found" });
-    const given = (req.headers["x-gitask-token"] as string | undefined) ?? (path === "/api/events" || path === "/api/logo" ? url.searchParams.get("token") ?? "" : "");
+    const given = (req.headers["x-gitask-token"] as string | undefined) ?? (path === "/api/events" || path === "/api/logo" || path === "/api/cover" ? url.searchParams.get("token") ?? "" : "");
     if (!given || !safeEqual(given, token)) return json(res, 401, { error: "bad token" });
 
+    if (multi && (await multiRoutes(req, res, url, path))) return;
+    const SCOPED = ["/api/board", "/api/logo", "/api/cover", "/api/taskBody", "/api/events", "/api/message", "/api/report"];
+    let ctx: Ctx = single!;
+    if (SCOPED.includes(path) && !(path === "/api/events" && url.searchParams.get("scope") === "home")) {
+      const c = ctxFor(req, url);
+      if ("status" in c) return json(res, c.status, { error: c.error });
+      ctx = c;
+    }
     if (req.method === "GET" && path === "/api/board") {
-      try { return json(res, 200, await handler.board()); } catch (e) { return json(res, 500, { error: (e as Error).message }); }
+      try { return json(res, 200, await ctx.handler.board()); } catch (e) { return json(res, 500, { error: (e as Error).message }); }
     }
     // The project logo (`<img>` cannot send a header, so the token may come in the query like SSE): no path in the request. The core helper reads the configured logo and re-checks it now.
     // Served with a fixed Content-Type from the allow-list and `sandbox` CSP, so even an SVG opened directly runs no script.
     if (req.method === "GET" && path === "/api/logo") {
       let logo;
-      try { logo = await readLogoBytes(o.dir); } catch { logo = undefined; }
+      try { logo = await readLogoBytes(ctx.dir); } catch { logo = undefined; }
       if (!logo) return json(res, 404, { error: "no logo" });
       res.writeHead(200, { ...baseHeaders, "Content-Type": logo.mime, "Content-Security-Policy": "default-src 'none'; sandbox", "Content-Length": logo.bytes.length });
       return void res.end(logo.bytes);
     }
+    // The project cover image: same rules as the logo (no path in the request, re-validated now, fixed Content-Type, sandbox CSP).
+    if (req.method === "GET" && path === "/api/cover") {
+      let cover;
+      try { cover = await readCoverBytes(ctx.dir); } catch { cover = undefined; }
+      if (!cover) return json(res, 404, { error: "no cover image" });
+      res.writeHead(200, { ...baseHeaders, "Content-Type": cover.mime, "Content-Security-Policy": "default-src 'none'; sandbox", "Content-Length": cover.bytes.length });
+      return void res.end(cover.bytes);
+    }
     if (req.method === "GET" && path === "/api/taskBody") {
-      const r = await handler.handle({ type: "readTask", path: url.searchParams.get("path") ?? "" });
+      const r = await ctx.handler.handle({ type: "readTask", path: url.searchParams.get("path") ?? "" });
       return json(res, r.status === 400 ? 400 : 200, r.reply ?? { error: "no reply" });
     }
     if (req.method === "GET" && path === "/api/events") {
-      if (clients.size >= (o.maxSseClients ?? MAX_SSE_CLIENTS)) return json(res, 503, { error: "too many open boards; close one and retry" });
+      if (sseCount() >= (o.maxSseClients ?? MAX_SSE_CLIENTS)) return json(res, 503, { error: "too many open boards; close one and retry" });
+      const home = !!multi && url.searchParams.get("scope") === "home";
       res.writeHead(200, { ...baseHeaders, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
       res.write("retry: 2000\n\n");
-      clients.add(res);
-      req.on("close", () => clients.delete(res));
-      try { res.write(`event: board\ndata: ${JSON.stringify(await handler.board())}\n\n`); } catch { /* next push reports it */ }
+      if (home) {
+        homeClients.add(res);
+        syncHomeWatchers();
+        req.on("close", () => { homeClients.delete(res); lastSeen = Date.now(); if (!homeClients.size) { clearTimeout(homeTimer); lastHome = ""; } syncHomeWatchers(); });
+        await pushHome(true);
+        return;
+      }
+      ctx.clients.add(res);
+      if (multi) startWatch(ctx);
+      req.on("close", () => { ctx.clients.delete(res); lastSeen = Date.now(); if (multi && !ctx.clients.size) stopWatch(ctx); });
+      try { res.write(`event: board\ndata: ${JSON.stringify(await ctx.handler.board())}\n\n`); } catch { /* next push reports it */ }
       return;
     }
     if (req.method === "POST" && path === "/api/message") {
@@ -238,8 +394,8 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
         return json(res, status, { error: status === 413 ? "body too large" : status === 408 ? "request timeout" : "malformed JSON" });
       }
       if (size > MAX_BODY_BYTES && (raw as { type?: unknown } | null)?.type !== allowedType) return json(res, 413, { error: "body too large" });
-      const r = await handler.handle(raw);
-      if (r.changed) await push(true);
+      const r = await ctx.handler.handle(raw);
+      if (r.changed) { await push(ctx, true); scheduleHome(); }
       return json(res, r.status, { ok: r.status === 200, reply: r.reply });
     }
     if (req.method === "POST" && path === "/api/report") {
@@ -249,7 +405,7 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
         const status = (e as { status?: number }).status ?? 400;
         return json(res, status, { error: status === 413 ? "body too large" : status === 408 ? "request timeout" : "malformed JSON" });
       }
-      const r = await handler.report(raw);
+      const r = await ctx.handler.report(raw);
       if (!r.file) return json(res, r.status, { error: r.error });
       res.writeHead(200, {
         "Content-Type": r.file.mime,
@@ -262,6 +418,66 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
     return json(res, 404, { error: "not found" });
   }
 
+  /** Read a small JSON body for a management endpoint (same limits as messages). */
+  async function jsonBody(req: IncomingMessage, res: ServerResponse): Promise<Record<string, unknown> | undefined> {
+    if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) { json(res, 415, { error: "content-type must be application/json" }); return undefined; }
+    try {
+      const v: unknown = JSON.parse(await readBody(req, o.bodyTimeoutMs));
+      if (typeof v === "object" && v !== null && !Array.isArray(v)) return v as Record<string, unknown>;
+      json(res, 400, { error: "body must be an object" });
+    } catch (e) {
+      const status = (e as { status?: number }).status ?? 400;
+      json(res, status, { error: status === 413 ? "body too large" : status === 408 ? "request timeout" : "malformed JSON" });
+    }
+    return undefined;
+  }
+  const publicProject = (p: ProjectEntry) => ({ id: p.id, name: p.name, path: p.root, order: p.order, missing: !existsSync(p.tasksDir), ...(p.cover ? { cover: p.cover } : {}) });
+
+  /** Multi-mode endpoints that are not about one project. Returns true when it answered. */
+  async function multiRoutes(req: IncomingMessage, res: ServerResponse, url: URL, path: string): Promise<boolean> {
+    const store = multi!.store;
+    if (req.method === "GET" && path === "/api/health") { json(res, 200, { ok: true, version: multi!.version, pid: process.pid }); return true; }
+    if (req.method === "GET" && path === "/api/projects") { json(res, 200, { projects: store.list().map(publicProject) }); return true; }
+    if (req.method === "GET" && path === "/api/home") {
+      try { json(res, 200, await buildHome(url.searchParams.get("me")?.slice(0, 200) || undefined)); } catch (e) { json(res, 500, { error: (e as Error).message }); }
+      return true;
+    }
+    if (req.method === "POST" && path.startsWith("/api/projects/")) {
+      const action = path.slice("/api/projects/".length);
+      if (!["add", "remove", "rename", "reorder", "cover"].includes(action)) return false;
+      const b = await jsonBody(req, res);
+      if (!b) return true;
+      try {
+        if (action === "add") {
+          if (typeof b.path !== "string") throw new ProjectError("path must be text");
+          if (b.dir !== undefined && typeof b.dir !== "string") throw new ProjectError("dir must be text");
+          const r = await store.add(b.path, b.dir as string | undefined);
+          json(res, 200, { ok: true, added: r.added, project: publicProject(r.project) });
+        } else if (action === "remove") {
+          const id = String(b.id ?? "");
+          if (!store.remove(id)) throw new ProjectError("unknown project", 404);
+          dropCtx(id); // files are never touched; only the registry entry goes
+          json(res, 200, { ok: true });
+        } else if (action === "rename") {
+          json(res, 200, { ok: true, project: publicProject(store.rename(String(b.id ?? ""), b.name)) });
+        } else if (action === "reorder") {
+          store.reorder(b.ids);
+          json(res, 200, { ok: true });
+        } else {
+          json(res, 200, { ok: true, project: publicProject(store.setLocalCover(String(b.id ?? ""), b.cover)) });
+        }
+      } catch (e) {
+        if (!(e instanceof ProjectError)) throw e;
+        json(res, e.status, { error: e.message });
+        return true;
+      }
+      syncHomeWatchers();
+      scheduleHome();
+      return true;
+    }
+    return false;
+  }
+
   const server: Server = createServer((req, res) => {
     onRequest(req, res).catch((e) => { if (!res.headersSent) json(res, 500, { error: (e as Error).message }); else res.end(); });
   });
@@ -269,35 +485,32 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
   server.maxConnections = o.maxConnections ?? MAX_CONNECTIONS;
   server.requestTimeout = 0; // SSE streams stay open; bodies are capped instead
 
-  let watcher: FSWatcher | undefined;
-  let timer: NodeJS.Timeout | undefined;
-  const keepAlive = setInterval(() => { for (const c of clients) c.write(": ping\n\n"); }, 25_000);
+  const keepAlive = setInterval(() => { for (const c of [...homeClients, ...[...ctxs.values()].flatMap((x) => [...x.clients])]) c.write(": ping\n\n"); }, 25_000);
   keepAlive.unref();
+  // Idle exit: nothing asked and no stream open for a while. The CLI decides what that means (it exits).
+  const idleTimer = o.idleExitMs ? setInterval(() => { if (!sseCount() && Date.now() - lastSeen > o.idleExitMs!) o.onIdle?.(); }, o.idleCheckMs ?? Math.min(30_000, Math.max(50, o.idleExitMs / 2))) : undefined;
+  idleTimer?.unref();
 
   return new Promise((resolve, reject) => {
     server.once("error", (e: NodeJS.ErrnoException) => {
-      clearInterval(keepAlive);
+      clearInterval(keepAlive); clearInterval(idleTimer);
       reject(e.code === "EADDRINUSE" ? new Error(`Port ${o.port} is already in use. Pick another with --port <n>, or --port 0 for a free one.`) : e);
     });
     server.listen(o.port ?? 4173, host, () => {
       const port = (server.address() as AddressInfo).port;
       hosts = allowedHosts(host, port);
       origins = new Set([...hosts].map((h) => `http://${h}`));
-      try {
-        watcher = watch(o.dir, { recursive: true }, (_ev, name) => {
-          if (name && !/\.(md|json)$/.test(String(name))) return;
-          clearTimeout(timer);
-          timer = setTimeout(() => void push(), o.debounceMs ?? 150);
-        });
-        watcher.on("error", () => undefined);
-      } catch { /* no watcher: the browser still gets a fresh board after each action */ }
+      if (single) startWatch(single); // plain serve watches from the start, as it always did
       const shown = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host.includes(":") ? `[${host}]` : host;
       resolve({
         url: `http://${shown}:${port}/?token=${token}`, token, port, host,
+        watching: () => [...ctxs.values()].filter((c) => c.watcher).length + homeWatchers.size,
         openUrl: () => `http://${shown}:${port}/?code=${issueCode()}`,
         close: () => new Promise<void>((done) => {
-          clearTimeout(timer); clearInterval(keepAlive); watcher?.close();
-          for (const c of clients) c.end();
+          clearInterval(keepAlive); clearInterval(idleTimer); clearTimeout(homeTimer);
+          for (const w of homeWatchers.values()) w.close();
+          for (const c of homeClients) c.end();
+          for (const c of ctxs.values()) { stopWatch(c); for (const r of c.clients) r.end(); }
           server.close(() => done());
           server.closeAllConnections();
         }),
