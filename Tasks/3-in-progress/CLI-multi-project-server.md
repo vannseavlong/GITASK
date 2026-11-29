@@ -4,9 +4,9 @@
 - **Repo:** GITASK (packages/cli)
 - **Owner:** SNLRLONG
 - **Tier:** T3 · token and auth state on disk, new authenticated endpoints, process lifecycle (security gate) (auto picker, see `PIPELINE.md`)
-- **Claimed by:** none
+- **Claimed by:** claude (sonnet-5-5), 2026-11-29
 - **Worktree:** `GITASK/GITASK-multi-project-server/` · **Branch:** `feat/multi-project-server`
-- **Started / updated:** none / 2026-11-29
+- **Started / updated:** 2026-11-29 / 2026-11-29
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/serve.md`
 - **Depends on:** Core-project-summary, Core-project-cover
