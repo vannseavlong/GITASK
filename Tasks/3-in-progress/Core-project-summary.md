@@ -4,9 +4,9 @@
 - **Repo:** GITASK (packages/core)
 - **Owner:** SNLRLONG
 - **Tier:** T2 · new core API consumed by a new endpoint (auto picker, see `PIPELINE.md`)
-- **Claimed by:** none
+- **Claimed by:** claude (sonnet-5-5), 2026-11-29
 - **Worktree:** `GITASK/GITASK-project-summary/` · **Branch:** `feat/project-summary`
-- **Started / updated:** none / 2026-11-29
+- **Started / updated:** 2026-11-29 / 2026-11-29
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/config.md`
 - **Depends on:** none
