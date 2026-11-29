@@ -20,7 +20,7 @@ Full walkthrough, including use with coding agents: [Use GITASK from install to 
 Open a workspace that has `Tasks/1-backlog/` (or any numbered folders under `Tasks/`). The extension activates by itself.
 
 - **GITASK: Open Board** shows the board on the view you used last. Drag a card to another column to move it.
-- **GITASK: Show Overview / Show Board / Show List / Show Timeline** open (or focus) the board on that view, and it becomes the remembered one.
+- **GITASK: Show Overview / Show Board / Show List / Show Timeline / Show Sprint** open (or focus) the board on that view, and it becomes the remembered one.
 - **GITASK: New Task** creates a task from `Tasks/_TEMPLATE.md`.
 - **GITASK: Initialize Tasks Folder** sets up a new project: it creates `Tasks/1-backlog` to `6-deploy` and a `_TEMPLATE.md`, then opens the board. Safe to run again; it never overwrites.
 
@@ -50,6 +50,7 @@ Press **Ctrl+Alt+G** (macOS: **Cmd+Alt+G**), let go, then press one letter. The 
 | Ctrl+Alt+G B | GITASK: Show Board |
 | Ctrl+Alt+G L | GITASK: Show List |
 | Ctrl+Alt+G T | GITASK: Show Timeline |
+| Ctrl+Alt+G S | GITASK: Show Sprint (needs sprints turned on) |
 
 Change them in **Keyboard Shortcuts** (search for `gitask.show`).
 

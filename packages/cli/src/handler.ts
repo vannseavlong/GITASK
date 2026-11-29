@@ -1,10 +1,11 @@
 // Message handling for `gitask serve`: the same WebviewMessage union the VS Code extension handles,
 // validated by the same `validateMessage`, applied through gitask-core. No http here, so it is testable alone.
 import { basename } from "node:path";
-import { addColumn, addSubtask, applySync, assignIds, createTask, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, loadBoard, moveTask, readGithubConfig, readPeople, readTaskBody, saveProject, serialQueue, setColumnColor, taskCreatedMessage, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, validateMessage } from "gitask-core";
+import { addColumn, addSubtask, applySync, assignIds, createTask, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, loadBoard, moveTask, readGithubConfig, readPeople, readTaskBody, saveProject, serialQueue, setColumnColor, taskCreatedMessage, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, validateMessage, setTaskSprint } from "gitask-core";
 import type { ApplyOptions, HostMessage } from "gitask-core";
 import { taskActivityCached } from "gitask-core";
 import { buildPlan, confirmProblem, syncErrorMessage, syncResultMessage, toPlanView } from "../../vscode/src/github-plan.ts";
+import { assertSprintOpen, handleSprintMessage } from "../../vscode/src/sprint-host.ts";
 import { handleAddPerson, handleSetOwner, ownerName } from "../../vscode/src/owner.ts";
 import { buildReportFile, type ReportFile } from "../../vscode/src/report-request.ts";
 
@@ -83,6 +84,7 @@ export function createHandler(o: HandlerOptions) {
       case "new":
         try {
           const id = m.id ?? slug(m.title ?? `New-task-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "")}`);
+          if (m.sprint) await assertSprintOpen(o.dir, m.sprint); // before the task exists
           const file = await createTaskWithFields(o.dir, m.column ?? "1-backlog", id, {
             title: m.title,
             description: m.description,
@@ -91,6 +93,10 @@ export function createHandler(o: HandlerOptions) {
             tier: m.tier,
             owner: await ownerName(o.dir, m.owner),
           });
+          if (m.sprint) {
+            const task = (await loadBoard(o.dir)).columns.flatMap((c) => c.tasks).find((t) => t.path === file);
+            if (task) await setTaskSprint(task, m.sprint, { commit });
+          }
           return { status: 200, reply: taskCreatedMessage(file, o.dir) ?? undefined, changed: true };
         } catch (e) {
           return err((e as Error).message);
@@ -240,6 +246,18 @@ export function createHandler(o: HandlerOptions) {
           return { status: 200, reply: syncErrorMessage(e, token), changed: true };
         }
       }
+      case "createSprint":
+      case "updateSprint":
+      case "startSprint":
+      case "setTaskSprint":
+      case "setEstimate":
+      case "sprintClosePlan":
+      case "completeSprint":
+        try {
+          return { status: 200, reply: await handleSprintMessage(o.dir, m, { commit }), changed: true };
+        } catch (e) {
+          return err(`could not update the sprint: ${(e as Error).message}`);
+        }
       case "toggleSubtask":
         try {
           const task = (await loadBoard(o.dir)).columns.flatMap((c) => c.tasks).find((t) => t.path === m.path);

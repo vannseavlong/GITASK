@@ -30,6 +30,10 @@ gitask serve [--port 4173] [--host 127.0.0.1] [--no-open]   # the board in your 
 
 Run it from the repo root that contains `Tasks/`. GITASK never pushes.
 
+## Sprints
+
+With `{ "sprint": {} }` in `Tasks/gitask.json`: `gitask sprint new`, `sprint add <task>`, `sprint start <id>`, `estimate <task> <n>`, and `sprint complete <id> --dry-run` then `--yes`. `gitask help` lists every option.
+
 ## Start the board
 
 ```bash

@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import type { Host } from "@/host/index.ts";
 import { AvatarStack, SubtaskRows } from "@/components/subtasks.tsx";
 import { FieldBadges } from "@/components/fields.tsx";
+import { SprintBadges } from "@/components/sprint-badges.tsx";
+import type { SprintData } from "gitask-core";
 import type { FieldDef } from "gitask-core";
 import { pruneFieldSelection, type FieldSelection } from "@core-src/field-filter.ts";
 import { involvedPeople, listSubtasks, toggleExpanded } from "@host-src/subtask-logic.ts";
@@ -23,6 +25,7 @@ import { ChevronRight } from "lucide-react";
 import { Assignee } from "@/components/assignee-avatar.tsx";
 import { AssigneePicker } from "@/components/assignee-picker.tsx";
 import type { ViewProps } from "./registry.tsx";
+import { resolveScope } from "@host-src/sprint-scope.ts";
 
 const PRESETS = ["#3794ff", "#b180d7", "#cca700", "#d18616", "#89d185", "#e5534b", "#2aa198", "#8b949e"];
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -67,7 +70,7 @@ function ColorPicker({ col, host }: { col: Column; host: Host }) {
   );
 }
 
-function TaskCard({ t, color, host, people, fields, selection, expanded, onToggle, openTask, onDragStart, onDragEnd }: { t: Task; color?: string; host: Host; people?: readonly Person[]; fields?: readonly FieldDef[]; selection?: FieldSelection; expanded: boolean; onToggle: () => void; openTask: (path: string) => void; onDragStart: () => void; onDragEnd: () => void }) {
+function TaskCard({ t, sprints, color, host, people, fields, selection, expanded, onToggle, openTask, onDragStart, onDragEnd }: { t: Task; sprints?: SprintData; color?: string; host: Host; people?: readonly Person[]; fields?: readonly FieldDef[]; selection?: FieldSelection; expanded: boolean; onToggle: () => void; openTask: (path: string) => void; onDragStart: () => void; onDragEnd: () => void }) {
   const open = () => openTask(t.path);
   const [dragging, setDragging] = React.useState(false);
   const pct = t.progress && t.progress.total > 0 ? Math.round((100 * t.progress.done) / t.progress.total) : 0;
@@ -91,6 +94,7 @@ function TaskCard({ t, color, host, people, fields, selection, expanded, onToggl
       <div className="break-words text-[13px]">{t.title}</div>
       <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px]">
         {t.prefix && <Badge>{t.prefix}</Badge>}
+        <SprintBadges sprints={sprints} sprint={t.sprint} estimate={t.estimate} />
         <FieldBadges fields={fields} values={t.values} />
         {t.tier && <Badge variant={t.tier === "T3" ? "destructive" : "default"}>{t.tier}</Badge>}
         {involvedPeople(t).length > 1 && <AvatarStack task={t} people={people} />}
@@ -129,6 +133,7 @@ function TaskCard({ t, color, host, people, fields, selection, expanded, onToggl
 
 export function BoardView({ board, full, host, ui, update, openTask }: ViewProps) {
   const openCards = ui.board?.expanded ?? [];
+  const scope = resolveScope(ui.sprintScope, full.sprints);
   const dragging = React.useRef<Task | null>(null);
   const [over, setOver] = React.useState<string | null>(null);
   const [newTaskOpen, setNewTaskOpen] = React.useState(false);
@@ -174,13 +179,13 @@ export function BoardView({ board, full, host, ui, update, openTask }: ViewProps
               </Button>
             )}
             {col.tasks.map((t) => (
-              <TaskCard key={t.path} t={t} color={col.color} host={host} people={full.people} fields={full.config?.fields} selection={pruneFieldSelection(ui.fields, full.config?.fields)} expanded={openCards.includes(t.path)} onToggle={() => update({ board: { ...ui.board, expanded: toggleExpanded(openCards, t.path) } })} openTask={openTask} onDragStart={() => (dragging.current = t)} onDragEnd={() => (dragging.current = null)} />
+              <TaskCard key={t.path} t={t} sprints={full.sprints} color={col.color} host={host} people={full.people} fields={full.config?.fields} selection={pruneFieldSelection(ui.fields, full.config?.fields)} expanded={openCards.includes(t.path)} onToggle={() => update({ board: { ...ui.board, expanded: toggleExpanded(openCards, t.path) } })} openTask={openTask} onDragStart={() => (dragging.current = t)} onDragEnd={() => (dragging.current = null)} />
             ))}
           </section>
         ))}
       </div>
       <AddStatusDialog host={host} columns={full.columns} open={addStatusOpen} onOpenChange={setAddStatusOpen} />
-      <NewTaskDialog host={host} columns={full.columns} people={board?.people} open={newTaskOpen} onOpenChange={setNewTaskOpen} />
+      <NewTaskDialog host={host} columns={full.columns} people={board?.people} sprints={full.sprints} defaultSprint={scope.kind === "sprint" ? scope.sprint.id : undefined} open={newTaskOpen} onOpenChange={setNewTaskOpen} />
     </div>
   );
 }

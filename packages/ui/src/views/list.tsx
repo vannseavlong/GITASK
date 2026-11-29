@@ -1,3 +1,5 @@
+import { SprintBadges } from "@/components/sprint-badges.tsx";
+import type { SprintData } from "gitask-core";
 import * as React from "react";
 import { ChevronRight } from "lucide-react";
 import type { ListRow } from "@host-src/views/list-logic.ts";
@@ -52,14 +54,14 @@ function ListFilterSelect({ field, label, value, options, onChange }: { field: s
   );
 }
 
-function Cell({ r, k, color, people, task, fields }: { r: ListRow; k: string; color?: string; people?: Person[]; task?: Task; fields?: FieldDef[] }) {
+function Cell({ sprints, r, k, color, people, task, fields }: { sprints?: SprintData; r: ListRow; k: string; color?: string; people?: Person[]; task?: Task; fields?: FieldDef[] }) {
   switch (k) {
     case "owner":
       return <TableCell>{r.owner ? <Assignee owner={r.owner} people={people} /> : null}</TableCell>;
     case "displayId":
       return <TableCell className="whitespace-nowrap font-mono opacity-80">{r.displayId}</TableCell>;
     case "title":
-      return <TableCell className="min-w-40 break-words">{r.title}<FieldBadges fields={fields} values={task?.values} className="ml-2 align-middle" /></TableCell>;
+      return <TableCell className="min-w-40 break-words">{r.title}<SprintBadges sprints={sprints} sprint={task?.sprint} estimate={task?.estimate} className="ml-2 align-middle" /><FieldBadges fields={fields} values={task?.values} className="ml-2 align-middle" /></TableCell>;
     case "status":
       return (
         <TableCell>
@@ -134,7 +136,7 @@ export function ListView({ board, full, ui, update, host, openTask }: ViewProps)
         <span className="ml-auto opacity-80" aria-live="polite">{rows.length} of {all.length}</span>
       </div>
       {rows.length === 0 ? (
-        <div className="py-6 opacity-70">{all.length === 0 ? "No tasks yet." : "No tasks match the current filters."}</div>
+        <div className="py-6 opacity-70">{all.length === 0 && full.columns.every((c) => c.tasks.length === 0) ? "No tasks yet." : "No tasks match the current filters."}</div>
       ) : (
         <Table>
           <TableCaption>All tasks</TableCaption>
@@ -190,7 +192,7 @@ export function ListView({ board, full, ui, update, host, openTask }: ViewProps)
                         </button>
                       )}
                     </TableCell>
-                    {LIST_COLUMNS.map((c) => <Cell key={c.key} r={r} k={c.key} color={color[r.status]} people={full.people} task={byPath.get(r.path)} fields={full.config?.fields} />)}
+                    {LIST_COLUMNS.map((c) => <Cell key={c.key} sprints={full.sprints} r={r} k={c.key} color={color[r.status]} people={full.people} task={byPath.get(r.path)} fields={full.config?.fields} />)}
                     <TableCell>
                       <Button
                         variant="secondary"

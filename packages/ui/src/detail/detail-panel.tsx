@@ -1,3 +1,4 @@
+import { estimateUnit } from "@host-src/sprint-scope.ts";
 import { AssigneePicker } from "@/components/assignee-picker.tsx";
 import * as React from "react";
 import type { Task } from "gitask-core";
@@ -65,6 +66,10 @@ export function DetailPanel({ host, board, path, onOpenTask, onClose }: {
         ["Claimed by", SHOW_NONE(task.claimedBy)],
         ["Started / updated", SHOW_NONE(task.fields?.["started / updated"])],
         ["Due", SHOW_NONE(task.due)],
+        ...(board?.sprints ? ([
+          ["Sprint", task.sprint ? [task.sprint, board.sprints.list.find((s) => s.id === task.sprint)?.name].filter(Boolean).join(" · ") : null],
+          ["Estimate", task.estimate === undefined || !estimateUnit(board.sprints) ? null : `${task.estimate} ${estimateUnit(board.sprints)}`],
+        ] as [string, string | null][]) : []),
       ]
     : [];
 

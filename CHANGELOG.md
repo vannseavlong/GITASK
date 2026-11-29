@@ -2,6 +2,42 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-28 · [Ext] feat: complete a sprint from the board
+- Owner: SNLRLONG
+- Task: Ext-sprint-complete (T-0096) · Branch/PR: feat/sprint-complete
+- What changed: Complete sprint dialog (done and unfinished counts, Backlog or Next sprint per task, reset status, warnings, confirm), then Plan next sprint. New web guide "Plan, run and close a sprint"; `requirements/sprints.md`, `ui.md`.
+- Needs: a check in a real VS Code window; when released, remove the "coming in the next release" note from the web guide and run `pnpm deploy:web`
+
+## 2026-11-28 · [Ext] feat: plan and start a sprint from the board
+- Owner: SNLRLONG
+- Task: Ext-sprint-planning (T-0095) · Branch/PR: feat/sprint-planning
+- What changed: a Sprint tab (backlog beside the sprint, add/remove by button or drag, inline estimates, capacity bar, new/edit/start sprint), a Sprint picker in the new task form, `GITASK: Show Sprint` (`Ctrl+Alt+G` then `S`), and a `gitask.json` change now refreshes the VS Code board. Docs: `requirements/sprints.md`, `ui.md`, extension README.
+- Needs: a check in a real VS Code window
+
+## 2026-11-28 · [Ext] feat: sprint switcher and progress strip
+- Owner: SNLRLONG
+- Task: Ext-sprint-scope (T-0093) · Branch/PR: feat/sprint-scope
+- What changed: with sprints on, a switcher (Active sprint, a chosen sprint, Backlog, All) scopes every view, a strip shows goal, days left and progress, and cards, list rows and the task detail show sprint and estimate. Docs: `requirements/sprints.md`, `ui.md`.
+- Needs: a check in a real VS Code webview
+
+## 2026-11-28 · [CLI] feat: sprint commands
+- Owner: SNLRLONG
+- Task: CLI-sprint (T-0094) · Branch/PR: feat/cli-sprint
+- What changed: `gitask sprint list/new/start/add/remove/complete`, `gitask estimate` and `board --sprint`. Complete prints the plan and applies it only with `--yes`. Docs: web CLI reference, CLI README.
+- Needs: none
+
+## 2026-11-28 · [Core] feat: create, start and close sprints
+- Owner: SNLRLONG
+- Task: Core-sprint-ops (T-0092) · Branch/PR: feat/sprint-ops
+- What changed: core functions to create, edit and start a sprint, put tasks in or out of it, set estimates, and close it, sending each unfinished task to the backlog or the next sprint. The close is checked first, all-or-nothing and one commit by pathspec. No screen or command uses them yet. Docs: `sprints.md`.
+- Needs: none
+
+## 2026-11-28 · [Core] feat: read sprints from the Tasks folder
+- Owner: SNLRLONG
+- Task: Core-sprint-model (T-0091) · Branch/PR: feat/sprint-model
+- What changed: a `sprint` block in `Tasks/gitask.json`, sprint files in `Tasks/_sprints/S<n>.md` and the `Sprint` / `Estimate` task headers are read into the board payload. Read only; no screen or command uses it yet. `sprint` and `estimate` are now reserved, so a custom field with either key is dropped. Docs: new `sprints.md`, `config.md`.
+- Needs: none
+
 ## 2026-11-12 · [Cross] feat: view commands, team default view, root version follows releases
 - Owner: SNLRLONG
 - Task: Ext-view-commands (T-0089), Ext-default-view (T-0090), Ops-bump-root-version (T-0002) · Branch/PR: feat/view-commands, feat/default-view, chore/bump-root-version (integration/small-wins)

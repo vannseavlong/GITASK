@@ -1,6 +1,7 @@
+import { assertSprintOpen, handleSprintMessage } from "./sprint-host.ts";
 import * as vscode from "vscode";
 import { basename, join } from "node:path";
-import { addColumn, addSubtask, assignIds, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, initTasks, loadBoard, logoDataUrl, moveTask, readLogoBytes, readPeople, saveProject, serialQueue, setColumnColor, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete } from "gitask-core";
+import { addColumn, addSubtask, assignIds, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, initTasks, loadBoard, logoDataUrl, moveTask, readLogoBytes, readPeople, saveProject, serialQueue, setColumnColor, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, setTaskSprint } from "gitask-core";
 import { readDefaultView, readGithubConfig } from "gitask-core";
 import { taskActivityCached } from "gitask-core";
 import { syncFromDialog, syncGithub } from "./github.ts";
@@ -56,7 +57,7 @@ async function post(): Promise<void> {
   }
 }
 
-async function newTask(ctx: vscode.ExtensionContext, id?: string, column?: string, fields?: { title?: string; description?: string; start?: string | null; due?: string | null; tier?: "T0" | "T1" | "T2" | "T3" | null; owner?: string | null }): Promise<void> {
+async function newTask(ctx: vscode.ExtensionContext, id?: string, column?: string, fields?: { title?: string; description?: string; start?: string | null; due?: string | null; tier?: "T0" | "T1" | "T2" | "T3" | null; owner?: string | null }, sprint?: string): Promise<void> {
   const dir = tasksDir();
   if (!dir) return;
   if (!id) {
@@ -67,6 +68,7 @@ async function newTask(ctx: vscode.ExtensionContext, id?: string, column?: strin
     if (!id) return;
   }
   try {
+    if (sprint) await assertSprintOpen(dir, sprint); // before the task exists
     const file = await createTaskWithFields(dir, column ?? "1-backlog", id, {
       title: fields?.title,
       description: fields?.description,
@@ -75,6 +77,10 @@ async function newTask(ctx: vscode.ExtensionContext, id?: string, column?: strin
       tier: fields?.tier,
       owner: await ownerName(dir, fields?.owner),
     });
+    if (sprint) {
+      const task = (await loadBoard(dir)).columns.flatMap((c) => c.tasks).find((t) => t.path === file);
+      if (task) await setTaskSprint(task, sprint, { commit: vscode.workspace.getConfiguration("gitask").get<boolean>("autoCommit", true) });
+    }
     openBoard(ctx); // stay on (or reveal) the board; the new card shows in its column
     await post();
     const created = taskCreatedMessage(file, dir);
@@ -183,7 +189,7 @@ function openBoard(ctx: vscode.ExtensionContext, view?: string): void {
       case "open":
         return void vscode.window.showTextDocument(vscode.Uri.file(m.path));
       case "new":
-        return newTask(ctx, m.id, m.column, { title: m.title, description: m.description, start: m.start, due: m.due, tier: m.tier, owner: m.owner });
+        return newTask(ctx, m.id, m.column, { title: m.title, description: m.description, start: m.start, due: m.due, tier: m.tier, owner: m.owner }, m.sprint);
       case "move":
         try {
           await moveTask(dir, m.path, m.to, {
@@ -370,6 +376,20 @@ function openBoard(ctx: vscode.ExtensionContext, view?: string): void {
         }
         return post(); // issue numbers were written into task files
       }
+      case "createSprint":
+      case "updateSprint":
+      case "startSprint":
+      case "setTaskSprint":
+      case "setEstimate":
+      case "sprintClosePlan":
+      case "completeSprint":
+        try {
+          const reply = await handleSprintMessage(dir, m, { commit: cfg.get<boolean>("autoCommit", true) });
+          if (reply) send(reply);
+        } catch (e) {
+          vscode.window.showErrorMessage(`GITASK: could not update ${"path" in m ? basename(m.path) : "the sprint"}: ${(e as Error).message}`);
+        }
+        return post();
       case "toggleSubtask": {
         const task = board.columns.flatMap((c) => c.tasks).find((t) => t.path === m.path);
         try {
@@ -388,7 +408,7 @@ function openBoard(ctx: vscode.ExtensionContext, view?: string): void {
   const root = vscode.workspace.workspaceFolders?.[0];
   if (root) {
     const rel = vscode.workspace.getConfiguration("gitask").get<string>("tasksDir", "Tasks");
-    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, `${rel}/**/*.md`));
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, `${rel}/**/{*.md,gitask.json}`));
     let timer: NodeJS.Timeout | undefined;
     const refresh = () => { clearTimeout(timer); timer = setTimeout(post, 150); };
     watcher.onDidCreate(refresh); watcher.onDidChange(refresh); watcher.onDidDelete(refresh);

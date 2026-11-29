@@ -96,14 +96,52 @@ In VS Code run **Developer: Reload Window**, then open the board with the GITASK
 - **Export:** HTML and Markdown reports start with the project header (the logo is in the HTML, and in the preview). The "Include project header" box turns it off.
 - **Other:** edit a task from the kebab menu, assign an owner, toggle a sub-task checkbox, set a status colour.
 
-## 5. Checklist: CLI and browser board
+## 5. Checklist: sprints
+
+Rules being tested: [../requirements/sprints.md](../requirements/sprints.md). First, with no `sprint` block: no Sprint tab, switcher, strip or badges, and `GITASK: Show Sprint` says sprints are off.
+
+Turn sprints on in the sandbox (other keys are kept) and add two tasks, one of them done:
+
+```bash
+cd ~/gitask-sandbox
+node -e 'const fs=require("fs"),f="Tasks/gitask.json",j=fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):{};j.sprint={};fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n")'
+node $REPO/packages/cli/dist/gitask.js new Web-search 3-in-progress
+node $REPO/packages/cli/dist/gitask.js new Web-signup 5-done
+git add -A && git commit -m "turn sprints on"
+```
+
+- **Turn on:** the open VS Code board gets the Sprint tab without a reload.
+- **Plan**
+  - Plan a sprint with a name, goal and capacity. `git log` shows `sprint(S1): create` with that file only. An end before the start is refused in the dialog.
+  - Add and Remove, by button, by drag, and by keyboard only. Each makes one commit of that task file.
+  - Type estimates; leave the box to save. Over the capacity, the bar warns. Clear one.
+  - New task from the Sprint tab and from the Board: the Sprint picker is preset to the sprint in scope.
+  - Edit sprint: change the goal, clear the capacity. An empty name is refused. While the dialog is open, run `node $REPO/packages/cli/dist/gitask.js sprint new`: the dialog still edits the sprint you opened.
+- **Start and run**
+  - Start sprint: dates are filled and the tab says active. A second planned sprint cannot be started.
+  - The switcher (Active, a sprint, Backlog, All) changes Overview, Board, List and Timeline together, and combines with the text, People, field and date filters. The "N of M match" count follows.
+  - The strip shows goal, days left, tasks and points. Set `End` in `Tasks/_sprints/S1.md` to a past date: it says "ended N days ago" in the warning colour.
+  - Reload Window: the chosen scope is still there.
+- **Complete** (keep at least one done and two unfinished tasks in the sprint; put `- **Claimed by:** amy` on one)
+  - The dialog shows the counts, one row per unfinished task and the claimed warning. Cancel changes nothing (`git status`, `git log`).
+  - Send one task to Backlog and one to Next sprint; toggle Reset status. While the plan is loading or the close is running, the choices are disabled.
+  - Open the dialog, move a sprint task by hand or from the CLI, then confirm: nothing changes and a new plan appears.
+  - Confirm: one commit `sprint(S1): complete, ...`; done tasks have not moved; the backlog task is in `1-backlog/` without a `Sprint` line; the carried one has `Sprint: S2`; `S1.md` says `closed` and has a Summary.
+  - Plan next sprint opens the Sprint tab on S2.
+  - Picking S1 in the switcher shows it as closed and read only.
+- **Safety**
+  - With `gitask.autoCommit` off, the same actions change files and make no commit.
+  - During an unfinished merge, sprint writes are refused and the staged merge is untouched.
+- **Themes:** the tab and both dialogs in light, dark and high contrast, and at a narrow editor width.
+
+## 6. Checklist: CLI and browser board
 
 ```bash
 cd ~/gitask-sandbox
 node $REPO/packages/cli/dist/gitask.js serve --no-open
 ```
 
-Open the printed URL (it contains the access token). Repeat the Create, Delete, Tabs, Project header and Custom fields checks from section 4 in the browser, in Chrome and in Firefox. Firefox is where tab dragging used to fail.
+Open the printed URL (it contains the access token). Repeat the Create, Delete, Tabs, Project header and Custom fields checks from section 4, and the sprint checks from section 5, in the browser, in Chrome and in Firefox. Firefox is where tab dragging used to fail.
 
 - A bare delete without the dialog is refused (the dialog is the only way to confirm).
 - Reload the page: the tab order and the logo are still there.
@@ -124,11 +162,26 @@ node $REPO/packages/cli/dist/gitask.js subtask list Api-auth
 node $REPO/packages/cli/dist/gitask.js board --field platform=nope      # refused, lists the allowed values
 ```
 
+Sprint commands (needs the `sprint` block from section 5; `<id>` is the new sprint's id, shown by `sprint new`):
+
+```bash
+node $REPO/packages/cli/dist/gitask.js sprint new --name Trial --capacity 10
+node $REPO/packages/cli/dist/gitask.js sprint add Web-login-page <id>
+node $REPO/packages/cli/dist/gitask.js estimate Web-login-page 3
+node $REPO/packages/cli/dist/gitask.js sprint start <id>          # refused while another sprint is active
+node $REPO/packages/cli/dist/gitask.js sprint list
+node $REPO/packages/cli/dist/gitask.js board --sprint active
+node $REPO/packages/cli/dist/gitask.js sprint complete <id> --dry-run
+node $REPO/packages/cli/dist/gitask.js sprint complete <id>       # refused without --yes
+node $REPO/packages/cli/dist/gitask.js sprint complete <id> --yes
+node $REPO/packages/cli/dist/gitask.js board --sprint=1           # refused: unknown option
+```
+
 `field set` and `subtask field` each make one commit of that task file. A browser board and the CLI see each other's changes after a reload.
 
 Open `/tmp/r.html`: the header and logo show, and the page runs no script. Stop the server with Ctrl+C.
 
-## 6. Checklist: website
+## 7. Checklist: website
 
 ```bash
 cd $REPO
@@ -140,8 +193,9 @@ pnpm --filter gitask-web serve
 - Light and dark theme; phone width (about 390 px) and desktop; no horizontal scroll.
 - The CLI list in "What's new" looks right and has the `gitask fields | field set` row.
 - Docs: **Add your own fields** (`/docs/custom-fields`) is in the sidebar under Guides; its JSON and commands match what you ran above; links from Views, Task format, People and CLI pages work.
+- Docs: **Plan, run and close a sprint** (`/docs/sprints`) is in the sidebar under Guides and matches what you saw in section 5. Its "coming in the next release" note is removed only at release.
 - Run Lighthouse on `/` (mobile): Accessibility 100 and no regression elsewhere.
 
-## 7. Report
+## 8. Report
 
 Write what failed with a screenshot, as a note in `Tasks/_inbox/<task>/` or in the task file. Fix, rebuild the `.vsix`, and repeat only the failed section.
