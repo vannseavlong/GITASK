@@ -163,3 +163,10 @@ test("initials work on code points", async () => {
   assert.equal(initialsOf("longcelot"), "LO");
   assert.equal(initialsOf("😀 Dev"), "😀D");
 });
+
+test("the project cover is carried (colour here; image details come from readProject)", async () => {
+  const r = repo();
+  writeFileSync(join(r.tasks, "gitask.json"), JSON.stringify({ project: { title: "A", cover: { type: "color", value: "#F59E0B" } } }));
+  const s = ok(await projectSummary(r.tasks, { today: TODAY }));
+  assert.deepEqual(s.cover, { type: "color", value: "#f59e0b" });
+});

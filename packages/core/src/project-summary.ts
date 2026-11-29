@@ -3,7 +3,7 @@ import { loadBoard } from "./board.ts";
 import { lastCommitTime, repoRoot } from "./git.ts";
 import { readPeople, personId } from "./people.ts";
 import { gitDoneDate, inBatches, inReportRange, isDoneColumn, reportDate, resolver } from "./report.ts";
-import type { Board, ProjectLogo, Task } from "./types.ts";
+import type { Board, ProjectCover, ProjectLogo, Task } from "./types.ts";
 import type { Person } from "./people.ts";
 
 export interface SummaryColumn {
@@ -37,6 +37,7 @@ export interface ProjectSummary {
   missing?: false;
   title?: string;
   logo?: ProjectLogo;
+  cover?: ProjectCover;
   columns: SummaryColumn[];
   open: number;
   late: number;
@@ -133,6 +134,7 @@ export async function projectSummary(dir: string, opts: SummaryOptions): Promise
   return {
     ...(board.project?.title ? { title: board.project.title } : {}),
     ...(logo ? { logo } : {}),
+    ...(board.project?.cover ? { cover: board.project.cover } : {}),
     columns: board.columns.map((c) => ({ id: c.id, label: c.label, ...(c.color ? { color: c.color } : {}), count: c.tasks.length, done: done.has(c.id) })),
     open, late, dueThisWeek, doneThisWeek,
     people: roster.map((p) => ({ id: p.id || personId(p.name), initials: initialsOf(p.name) })),
