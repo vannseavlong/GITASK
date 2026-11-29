@@ -156,3 +156,10 @@ test("no git history and no commits: lastActivity is absent", async () => {
 test("a bad today is a programmer error", async () => {
   await assert.rejects(projectSummary("/tmp", { today: "2026-02-31" }), TypeError);
 });
+
+test("initials work on code points", async () => {
+  const { initialsOf } = await import("../src/index.ts");
+  assert.equal(initialsOf("Sam Lee"), "SL");
+  assert.equal(initialsOf("longcelot"), "LO");
+  assert.equal(initialsOf("😀 Dev"), "😀D");
+});

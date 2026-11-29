@@ -1,8 +1,8 @@
-// What the Home page shows for one project. Pure reads: never writes, never throws for a broken project.
+// What the Home page shows for one project. Pure reads: never writes; an unreadable board is reported as missing.
 import { loadBoard } from "./board.ts";
 import { lastCommitTime, repoRoot } from "./git.ts";
 import { readPeople, personId } from "./people.ts";
-import { gitDoneDate, inReportRange, isDoneColumn, reportDate, resolver } from "./report.ts";
+import { gitDoneDate, inBatches, inReportRange, isDoneColumn, reportDate, resolver } from "./report.ts";
 import type { Board, ProjectLogo, Task } from "./types.ts";
 import type { Person } from "./people.ts";
 
@@ -29,6 +29,7 @@ export interface MyTask {
   column: string;
   /** Due date of the task (a sub-task uses its task's). */
   due?: string;
+  /** Set when the row is an unchecked sub-task assigned to `me`; a task `me` owns and has sub-tasks on appears once as a task row and once per sub-task. */
   subtask?: { text: string; line: number };
 }
 
@@ -70,9 +71,9 @@ export function weekOf(today: string): { start: string; end: string } {
 }
 
 export function initialsOf(name: string): string {
-  const words = name.trim().split(/[\s._-]+/).filter(Boolean);
+  const words = name.trim().split(/[\s._-]+/).filter(Boolean).map((w) => Array.from(w)); // code points, not UTF-16 units
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return (words[0] ?? "?").slice(0, 2).toUpperCase();
+  return (words[0] ?? ["?"]).slice(0, 2).join("").toUpperCase();
 }
 
 /** Done = the folders `report.ts` treats as done; only when none exists, the sprint config's done columns. */
@@ -123,7 +124,7 @@ export async function projectSummary(dir: string, opts: SummaryOptions): Promise
     }
   }
   // Done date as in reports: the git move commit, else the `updated` date.
-  const dates = await Promise.all(doneTasks.map(async (t) => (await gitDoneDate(t)) || updatedDate(t)));
+  const dates = await inBatches(doneTasks, 8, async (t) => (await gitDoneDate(t)) || updatedDate(t));
   for (const d of dates) if (inReportRange(d, week.start, week.end)) doneThisWeek++;
 
   const root = (await repoRoot(dir)) ?? undefined;

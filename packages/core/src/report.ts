@@ -168,7 +168,7 @@ function tierOf(task: Task): string {
   return /\bT[0-3]\b/i.exec(task.tier ?? "")?.[0].toUpperCase() ?? "none";
 }
 
-async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+export async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = [];
   for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
   return out;
