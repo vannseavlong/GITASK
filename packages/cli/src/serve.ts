@@ -1,13 +1,13 @@
 // `gitask serve`: the React UI in a browser. node:http only. Security model: Docs/architecture/serve.md.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
-import { watch, type FSWatcher } from "node:fs";
+import { existsSync, watch, type FSWatcher } from "node:fs";
 import { networkInterfaces } from "node:os";
 import type { AddressInfo } from "node:net";
-import { existsSync } from "node:fs";
 import { COVER_BODY_BYTES, LOGO_BODY_BYTES, projectSummary, readCoverBytes, readDefaultView, readLogoBytes, type BoardView } from "gitask-core";
 import { createHandler } from "./handler.ts";
 import { ProjectError, gitUserName, type ProjectEntry, type ProjectStore } from "./projects.ts";
+import { gitaskHome } from "./server-state.ts";
 
 export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_SSE_CLIENTS = 20;
@@ -122,10 +122,10 @@ function readBody(req: IncomingMessage, timeoutMs = BODY_TIMEOUT_MS, maxBytes = 
 }
 
 export function startServer(o: ServeOptions): Promise<RunningServer> {
+  if (!o.multi && !o.dir) return Promise.reject(new Error("startServer needs a dir or multi"));
   const host = o.host ?? "127.0.0.1";
   const token = o.token ?? randomBytes(32).toString("hex");
   const multi = o.multi;
-  if (!multi && !o.dir) throw new Error("startServer needs a dir or multi");
   // One context per project: its handler (which serialises that project's messages), open streams and watcher. Plain
   // `gitask serve` has exactly one, with id "", watched from startup. In multi mode contexts are created on first use and
   // a project's Tasks folder is watched only while a stream of it is open.
@@ -134,10 +134,11 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
   const ctxs = new Map<string, Ctx>();
   const single = multi ? undefined : newCtx("", o.dir!);
   if (single) ctxs.set("", single);
-  const homeClients = new Set<ServerResponse>();
+  const homeClients = new Map<ServerResponse, string | undefined>(); // stream -> the "me" it asked for
   const homeWatchers = new Map<string, FSWatcher>();
+  let registryWatcher: FSWatcher | undefined;
   let homeTimer: NodeJS.Timeout | undefined;
-  let lastHome = "";
+  const lastHome = new Map<string | undefined, string>(); // last payload sent per "me"
   let lastSeen = Date.now();
   const sseCount = () => homeClients.size + [...ctxs.values()].reduce((n, c) => n + c.clients.size, 0);
   const codes = new Map<string, number>(); // one-time code -> expiry (ms)
@@ -250,13 +251,18 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
     const sum = (k: "open" | "late" | "dueThisWeek" | "doneThisWeek") => live.reduce((n, p) => n + p[k], 0);
     return { projects: out, totals: { projects: list.length, open: sum("open"), late: sum("late"), dueThisWeek: sum("dueThisWeek"), doneThisWeek: sum("doneThisWeek") } };
   }
-  async function pushHome(force = false): Promise<void> {
+  async function pushHome(force = false, only?: ServerResponse): Promise<void> {
     if (!multi || (!homeClients.size && !force)) return;
-    let text: string;
-    try { text = JSON.stringify(await buildHome()); } catch { return; }
-    if (text === lastHome && !force) return;
-    lastHome = text;
-    for (const c of homeClients) c.write(`event: home\ndata: ${text}\n\n`);
+    // Streams that asked for the same "me" share one payload; each keeps its own, so a push never changes whose tasks are shown.
+    const groups = new Map<string | undefined, ServerResponse[]>();
+    for (const [res, me] of homeClients) if (!only || res === only) groups.set(me, [...(groups.get(me) ?? []), res]);
+    for (const [me, list] of groups) {
+      let text: string;
+      try { text = JSON.stringify(await buildHome(me)); } catch { continue; }
+      if (text === lastHome.get(me) && !force) continue;
+      lastHome.set(me, text);
+      for (const c of list) c.write(`event: home\ndata: ${text}\n\n`);
+    }
   }
   function scheduleHome(): void {
     if (!homeClients.size) return;
@@ -265,6 +271,13 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
   }
   /** While a Home stream is open every registered project's Tasks folder is watched; the watchers close with the last stream. */
   function syncHomeWatchers(): void {
+    // The registry is also edited by the CLI (`gitask open`, `gitask projects remove`): follow it while a Home stream is open.
+    if (homeClients.size && multi && !registryWatcher) {
+      try {
+        registryWatcher = watch(gitaskHome(), (_ev, name) => { if (name === "projects.json") { syncHomeWatchers(); scheduleHome(); } });
+        registryWatcher.on("error", () => undefined);
+      } catch { /* no live registry updates */ }
+    } else if (!homeClients.size && registryWatcher) { registryWatcher.close(); registryWatcher = undefined; }
     const want = homeClients.size && multi ? multi.store.list() : [];
     for (const [id, w] of homeWatchers) if (!want.some((p) => p.id === id)) { w.close(); homeWatchers.delete(id); }
     for (const p of want) {
@@ -360,10 +373,10 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
       res.writeHead(200, { ...baseHeaders, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
       res.write("retry: 2000\n\n");
       if (home) {
-        homeClients.add(res);
+        homeClients.set(res, url.searchParams.get("me")?.slice(0, 200) || undefined);
         syncHomeWatchers();
-        req.on("close", () => { homeClients.delete(res); lastSeen = Date.now(); if (!homeClients.size) { clearTimeout(homeTimer); lastHome = ""; } syncHomeWatchers(); });
-        await pushHome(true);
+        req.on("close", () => { homeClients.delete(res); lastSeen = Date.now(); if (!homeClients.size) { clearTimeout(homeTimer); lastHome.clear(); } syncHomeWatchers(); });
+        await pushHome(true, res);
         return;
       }
       ctx.clients.add(res);
@@ -485,7 +498,7 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
   server.maxConnections = o.maxConnections ?? MAX_CONNECTIONS;
   server.requestTimeout = 0; // SSE streams stay open; bodies are capped instead
 
-  const keepAlive = setInterval(() => { for (const c of [...homeClients, ...[...ctxs.values()].flatMap((x) => [...x.clients])]) c.write(": ping\n\n"); }, 25_000);
+  const keepAlive = setInterval(() => { for (const c of [...homeClients.keys(), ...[...ctxs.values()].flatMap((x) => [...x.clients])]) c.write(": ping\n\n"); }, 25_000);
   keepAlive.unref();
   // Idle exit: nothing asked and no stream open for a while. The CLI decides what that means (it exits).
   const idleTimer = o.idleExitMs ? setInterval(() => { if (!sseCount() && Date.now() - lastSeen > o.idleExitMs!) o.onIdle?.(); }, o.idleCheckMs ?? Math.min(30_000, Math.max(50, o.idleExitMs / 2))) : undefined;
@@ -504,12 +517,13 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
       const shown = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host.includes(":") ? `[${host}]` : host;
       resolve({
         url: `http://${shown}:${port}/?token=${token}`, token, port, host,
-        watching: () => [...ctxs.values()].filter((c) => c.watcher).length + homeWatchers.size,
+        watching: () => [...ctxs.values()].filter((c) => c.watcher).length + homeWatchers.size + (registryWatcher ? 1 : 0),
         openUrl: () => `http://${shown}:${port}/?code=${issueCode()}`,
         close: () => new Promise<void>((done) => {
           clearInterval(keepAlive); clearInterval(idleTimer); clearTimeout(homeTimer);
           for (const w of homeWatchers.values()) w.close();
-          for (const c of homeClients) c.end();
+          registryWatcher?.close();
+          for (const c of homeClients.keys()) c.end();
           for (const c of ctxs.values()) { stopWatch(c); for (const r of c.clients) r.end(); }
           server.close(() => done());
           server.closeAllConnections();

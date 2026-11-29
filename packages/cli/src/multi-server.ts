@@ -2,7 +2,7 @@
 import { pid as processPid } from "node:process";
 import { startServer, type RunningServer, type UiAssets } from "./serve.ts";
 import { ProjectStore } from "./projects.ts";
-import { liveServer, removeServerState, writeServerState } from "./server-state.ts";
+import { liveServer, removeServerState, withStartLock, writeServerState } from "./server-state.ts";
 
 export interface MultiServerOptions {
   assets: UiAssets;
@@ -27,7 +27,12 @@ export class AlreadyRunning extends Error {
 }
 
 /** Start the multi-project server and publish its port and token in `server.json` (owner-only). Loopback only. */
-export async function startMultiServer(o: MultiServerOptions): Promise<RunningServer> {
+export function startMultiServer(o: MultiServerOptions): Promise<RunningServer> {
+  // The check, the listen and the write of server.json happen under one lock: two starts at once cannot both run.
+  return withStartLock(() => startLocked(o));
+}
+
+async function startLocked(o: MultiServerOptions): Promise<RunningServer> {
   const running = await liveServer(o.version);
   if (running) throw new AlreadyRunning(running.port);
   const store = o.store ?? new ProjectStore();

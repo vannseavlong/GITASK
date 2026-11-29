@@ -2,11 +2,11 @@
 // path may become a project (used by `gitask open` and by `POST /api/projects/add`).
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { readFileSync, statSync, lstatSync, realpathSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { isColor, repoRoot } from "gitask-core";
-import { ensureHome, gitaskHome, writePrivate } from "./server-state.ts";
+import { ensureHome, gitaskHome, pidAlive, writePrivate } from "./server-state.ts";
 
 const run = promisify(execFile);
 
@@ -50,7 +50,7 @@ export interface Resolved { root: string; tasksDir: string; name: string }
  */
 export async function resolveProjectPath(input: string, tasksName = "Tasks"): Promise<Resolved> {
   if (typeof input !== "string" || !input.trim() || input.includes("\0") || input.length > 4096) throw new ProjectError("path must be a folder path");
-  if (!/^[^/\\:*?"<>|\0]{1,100}$/.test(tasksName) || tasksName === "." || tasksName === "..") throw new ProjectError("tasks folder must be one plain folder name");
+  if (!/^[^/\\:*?"<>|\0]{1,100}$/.test(tasksName) || tasksName.startsWith(".") || tasksName.toLowerCase() === "node_modules") throw new ProjectError("tasks folder must be one plain folder name");
   const start = resolve(input.trim());
   let real: string;
   try {
@@ -70,6 +70,30 @@ export async function resolveProjectPath(input: string, tasksName = "Tasks"): Pr
   const rel = relative(realRoot, realTasks);
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new ProjectError(`${tasks} is outside the repository`);
   return { root: realRoot, tasksDir: realTasks, name: basename(realRoot) };
+}
+
+/** Run a read-modify-write of projects.json while holding `projects.lock` (the CLI and the server both write it). Synchronous; a lock of a dead process or older than 10 s is taken over. */
+function withRegistryLock<T>(fn: () => T): T {
+  ensureHome();
+  const file = join(gitaskHome(), "projects.lock");
+  const wait = new Int32Array(new SharedArrayBuffer(4));
+  const t0 = Date.now();
+  for (;;) {
+    try {
+      const fd = openSync(file, "wx", 0o600);
+      writeFileSync(fd, String(process.pid));
+      closeSync(fd);
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      let stale = false;
+      try { stale = !pidAlive(Number(readFileSync(file, "utf8"))) || Date.now() - statSync(file).mtimeMs > 10_000; } catch { stale = true; }
+      if (stale) { rmSync(file, { force: true }); continue; }
+      if (Date.now() - t0 > 5000) throw new ProjectError("the project list is busy; try again", 503);
+      Atomics.wait(wait, 0, 0, 25);
+    }
+  }
+  try { return fn(); } finally { rmSync(file, { force: true }); }
 }
 
 /** The registry. Reads the file on every call (the CLI and the server both change it); writes are atomic and owner-only. */
@@ -100,53 +124,63 @@ export class ProjectStore {
   /** Register a project (idempotent: the same root and Tasks folder keeps its name, order and cover). */
   async add(path: string, tasksName?: string): Promise<{ project: ProjectEntry; added: boolean }> {
     const r = await resolveProjectPath(path, tasksName);
-    const list = this.list();
     const id = projectId(r.root, r.tasksDir);
-    const have = list.find((p) => p.id === id);
-    if (have) return { project: have, added: false };
-    const project: ProjectEntry = { id, name: r.name, root: r.root, tasksDir: r.tasksDir, addedAt: new Date().toISOString(), order: list.length };
-    this.save([...list, project]);
-    return { project, added: true };
+    return withRegistryLock(() => {
+      const list = this.list();
+      const have = list.find((p) => p.id === id);
+      if (have) return { project: have, added: false };
+      const project: ProjectEntry = { id, name: r.name, root: r.root, tasksDir: r.tasksDir, addedAt: new Date().toISOString(), order: list.length };
+      this.save([...list, project]);
+      return { project, added: true };
+    });
   }
 
   remove(id: string): boolean {
-    const list = this.list();
-    if (!list.some((p) => p.id === id)) return false;
-    this.save(list.filter((p) => p.id !== id));
-    return true;
+    return withRegistryLock(() => {
+      const list = this.list();
+      if (!list.some((p) => p.id === id)) return false;
+      this.save(list.filter((p) => p.id !== id));
+      return true;
+    });
   }
 
   rename(id: string, name: unknown): ProjectEntry {
     const n = cleanName(name);
     if (!n) throw new ProjectError(`name must be 1 to ${MAX_NAME} characters`);
-    const list = this.list();
-    const p = list.find((x) => x.id === id);
-    if (!p) throw new ProjectError("unknown project", 404);
-    p.name = n;
-    this.save(list);
-    return p;
+    return withRegistryLock(() => {
+      const list = this.list();
+      const p = list.find((x) => x.id === id);
+      if (!p) throw new ProjectError("unknown project", 404);
+      p.name = n;
+      this.save(list);
+      return p;
+    });
   }
 
   /** `ids` must be exactly the registered ids, each once, in the new order. */
   reorder(ids: unknown): void {
-    const list = this.list();
-    if (!Array.isArray(ids) || ids.length !== list.length || new Set(ids).size !== ids.length || !ids.every((i) => list.some((p) => p.id === i))) throw new ProjectError("ids must list every project exactly once");
-    this.save((ids as string[]).map((i) => list.find((p) => p.id === i)!));
+    withRegistryLock(() => {
+      const list = this.list();
+      if (!Array.isArray(ids) || ids.length !== list.length || new Set(ids).size !== ids.length || !ids.every((i) => list.some((p) => p.id === i))) throw new ProjectError("ids must list every project exactly once");
+      this.save((ids as string[]).map((i) => list.find((p) => p.id === i)!));
+    });
   }
 
   /** Set or clear the colour kept on this machine only. */
   setLocalCover(id: string, cover: unknown): ProjectEntry {
-    const list = this.list();
-    const p = list.find((x) => x.id === id);
-    if (!p) throw new ProjectError("unknown project", 404);
-    if (cover === null) delete p.cover;
-    else {
-      const c = cover as { type?: unknown; value?: unknown } | undefined;
-      if (!c || typeof c !== "object" || Object.keys(c).some((k) => k !== "type" && k !== "value") || c.type !== "color" || !isColor(c.value)) throw new ProjectError("a local cover must be { type: \"color\", value: \"#rrggbb\" }");
-      p.cover = { type: "color", value: c.value.toLowerCase() };
-    }
-    this.save(list);
-    return p;
+    return withRegistryLock(() => {
+      const list = this.list();
+      const p = list.find((x) => x.id === id);
+      if (!p) throw new ProjectError("unknown project", 404);
+      if (cover === null) delete p.cover;
+      else {
+        const c = cover as { type?: unknown; value?: unknown } | undefined;
+        if (!c || typeof c !== "object" || Object.keys(c).some((k) => k !== "type" && k !== "value") || c.type !== "color" || !isColor(c.value)) throw new ProjectError("a local cover must be { type: \"color\", value: \"#rrggbb\" }");
+        p.cover = { type: "color", value: c.value.toLowerCase() };
+      }
+      this.save(list);
+      return p;
+    });
   }
 }
 

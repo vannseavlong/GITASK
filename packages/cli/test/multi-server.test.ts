@@ -1,11 +1,11 @@
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { realpathSync, mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, statSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { request, type IncomingMessage } from "node:http";
-import { startMultiServer } from "../src/multi-server.ts";
+import { AlreadyRunning, startMultiServer } from "../src/multi-server.ts";
 import { ProjectStore, projectsFile, resolveProjectPath } from "../src/projects.ts";
 import { liveServer, readServerState, serverFile, writeServerState } from "../src/server-state.ts";
 import type { RunningServer } from "../src/serve.ts";
@@ -283,7 +283,7 @@ test("watchers run only while a stream is open; project and home streams see onl
   assert.equal(s.watching(), 1);
   const home = stream(s, "/api/events?scope=home");
   await home.ready; await home.until((e) => e.some((x) => x.event === "home"));
-  assert.equal(s.watching(), 3, "A's board plus both projects for Home");
+  assert.equal(s.watching(), 4, "A's board, both projects for Home and the registry file");
   const nA = sa.events.length;
   writeFileSync(join(b.tasks, "2-todo", "new-in-b.md"), TASK);
   await home.until((e) => e.filter((x) => x.event === "home").length >= 2);
@@ -294,7 +294,7 @@ test("watchers run only while a stream is open; project and home streams see onl
   assert.match(sa.events.at(-1)!.data, /new-in-a/);
   sa.close();
   await sleep(100);
-  assert.equal(s.watching(), 2, "A's board watcher closed with its last stream");
+  assert.equal(s.watching(), 3, "A's board watcher closed with its last stream");
   home.close();
   await sleep(100);
   assert.equal(s.watching(), 0, "Home watchers closed with the Home stream");
@@ -355,4 +355,65 @@ test("ProjectStore ignores a broken or hostile projects.json", () => {
   assert.equal(l.length, 1);
   assert.equal(l[0].cover, undefined);
   assert.equal(readFileSync(projectsFile(), "utf8").includes("../../x"), true, "reading does not rewrite the file");
+});
+
+test("two starts at once: one wins, the other is told it is already running", async () => {
+  const results = await Promise.allSettled([boot(), boot(), boot()]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  for (const r of results) if (r.status === "rejected") assert.ok(r.reason instanceof AlreadyRunning, String(r.reason));
+});
+
+test("an older server is stopped when a newer CLI looks for one", async () => {
+  const script = join(home, "old-server.mjs");
+  const token = "a".repeat(64);
+  writeFileSync(script, `import { createServer } from "node:http";
+const s = createServer((req, res) => { res.writeHead(req.headers["x-gitask-token"] === "${token}" ? 200 : 401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true, version: "0.0.1", pid: process.pid })); });
+s.listen(0, "127.0.0.1", () => console.log(s.address().port));`);
+  const child = spawn(process.execPath, [script], { stdio: ["ignore", "pipe", "inherit"] });
+  const port = await new Promise<number>((resolve) => child.stdout.once("data", (d) => resolve(Number(String(d).trim()))));
+  const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+  writeServerState({ pid: child.pid!, port, token, version: "0.0.1", startedAt: "x" });
+  assert.equal(await liveServer(VERSION), undefined);
+  await Promise.race([exited, sleep(4000).then(() => { throw new Error("old server was not stopped"); })]);
+  assert.equal(existsSync(serverFile()), false);
+});
+
+test("a stream keeps the \"me\" it asked for when Home is pushed again", async () => {
+  const s = await boot();
+  const a = repo("alpha"); await add(s, a.root);
+  const st = stream(s, "/api/events?scope=home&me=Nobody%20Here");
+  await st.ready; await st.until((e) => e.some((x) => x.event === "home"));
+  assert.equal(JSON.parse(st.events[0].data).projects[0].myTasks.length, 0, "Nobody has no tasks");
+  writeFileSync(join(a.tasks, "2-todo", "another.md"), TASK);
+  await st.until((e) => e.filter((x) => x.event === "home").length >= 2);
+  for (const e of st.events.filter((x) => x.event === "home")) assert.equal(JSON.parse(e.data).projects[0].myTasks.length, 0);
+  st.close();
+});
+
+test("Home follows a project added by the CLI side of the registry", async () => {
+  const s = await boot();
+  const a = repo("alpha"); await add(s, a.root);
+  const st = stream(s, "/api/events?scope=home");
+  await st.ready; await st.until((e) => e.some((x) => x.event === "home"));
+  const b = repo("beta");
+  await new ProjectStore().add(b.root); // written straight to projects.json, not through the server
+  await st.until((e) => e.some((x) => x.event === "home" && JSON.parse(x.data).projects.length === 2));
+  st.close();
+});
+
+test("registry writes from several processes at once all land", async () => {
+  const repos = [repo("p1"), repo("p2"), repo("p3"), repo("p4")];
+  const store = new URL("../src/projects.ts", import.meta.url).href;
+  await Promise.all(repos.map((r) => new Promise<void>((resolve, reject) => {
+    const c = spawn(process.execPath, ["-e", `import(${JSON.stringify(store)}).then((m) => new m.ProjectStore().add(${JSON.stringify(r.root)})).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); })`], { stdio: "inherit", env: process.env });
+    c.once("exit", (code) => (code === 0 ? resolve() : reject(new Error(`child exited ${code}`))));
+  })));
+  assert.equal(new ProjectStore().list().length, 4);
+});
+
+test("a Tasks folder name that is hidden or node_modules is refused", async () => {
+  const a = repo("dot", false);
+  mkdirSync(join(a.root, ".git", "x"), { recursive: true });
+  await assert.rejects(resolveProjectPath(a.root, ".git"), /one plain folder name/);
+  await assert.rejects(resolveProjectPath(a.root, "node_modules"), /one plain folder name/);
 });
