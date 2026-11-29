@@ -11,6 +11,7 @@
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/ui.md`
 - **Depends on:** Core-project-cover, CLI-multi-project-server
 - **Touches:** `packages/ui/src/components/project-dialog.tsx`, `packages/ui/src/components/cover-picker.tsx` (new), `packages/ui/src/lib/cover.ts` (new, text-colour contrast), `packages/ui/src/host/*`, `packages/vscode/src/extension.ts` (`setCover` handling), `packages/vscode/test`
+- **Sprint:** S1
 
 ## Goal
 New "Cover" section in the "Customize header" dialog (works in VS Code too): about 10 colour swatches plus custom hex, or an image drop (png/jpg/jpeg/webp), position top/center/bottom, live preview, automatic text colour with at least 4.5:1 contrast, "Use my colour on this machine" (multi mode only). Also opened from the Home card kebab. No cover: stable colour derived from the project id.
