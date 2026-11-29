@@ -12,6 +12,7 @@
 - **Depends on:** CLI-multi-project-server
 - **Touches:** `packages/ui/src/host/http-host.ts`, `packages/ui/src/host/types.ts`, `packages/ui/src/shell/App.tsx`, `packages/ui/src/shell/project-header.tsx`, `packages/ui/src/shell/project-switcher.tsx` (new), `packages/ui/src/components/manage-projects-dialog.tsx` (new), `packages/ui/test` or `packages/vscode/test`
 - **Sprint:** S1
+- **Estimate:** 5
 
 ## Goal
 `http-host.ts` reads `?project=<id>` and `?view=home` and sends `project` on every project-scoped request and on the EventSource. Board header gets a Home button, a project switcher (cover/thumbnail, name, path, open count, "missing" badge) and a "Manage projects" dialog (list, rename, reorder, remove, add by typed path with inline errors). Removing never deletes files. VS Code webview and plain serve unchanged (no switcher).
