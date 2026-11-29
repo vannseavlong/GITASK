@@ -84,7 +84,7 @@ export type ProjectCover =
   | { type: "color"; value: string }
   | { type: "image"; path: string; position: "top" | "center" | "bottom"; mime: string; version?: string };
 
-/** Project identity from `Tasks/gitask.json`. Present on a board only when a title, subtitle or logo is set. */
+/** Project identity from `Tasks/gitask.json`. Present on a board only when a title, subtitle, logo or cover is set. */
 export interface Project {
   title?: string;
   subtitle?: string;

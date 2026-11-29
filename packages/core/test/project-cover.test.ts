@@ -239,3 +239,19 @@ test("logo and cover are independent: saving one keeps the other", async () => {
   await saveCover(tasks, null);
   assert.ok((await readProject(tasks))?.logo, "removing the cover keeps the logo file");
 });
+
+test("saveProject does not delete a logo file the cover still names", async () => {
+  const { tasks } = setup();
+  const name = `logo-${createHash("sha256").update(PNG).digest("hex").slice(0, 16)}.png`;
+  writeFileSync(join(tasks, name), PNG);
+  writeFileSync(join(tasks, "gitask.json"), JSON.stringify({ project: { logo: name, cover: { type: "image", path: name, position: "center" } } }));
+  // (a cover name must match cover-*, so the shared-file case only arises from a hand-edited config: the logo path is a valid cover path too)
+  await saveProject(tasks, { logo: null });
+  assert.ok(existsSync(join(tasks, name)));
+});
+
+test("a half-specified image upload says what is missing", () => {
+  const r = validateMessage({ type: "setCover", cover: { type: "image", name: "a.png" } }, ctx);
+  assert.equal(r.ok, false);
+  assert.match(JSON.stringify(r), /both a name and data/);
+});

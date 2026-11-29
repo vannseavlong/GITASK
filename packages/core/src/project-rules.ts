@@ -29,6 +29,8 @@ export const MAX_COVER_BYTES = MAX_LOGO_BYTES;
 export const MAX_COVER_BASE64 = MAX_LOGO_BASE64;
 /** Largest request body that may carry a cover upload. */
 export const COVER_BODY_BYTES = LOGO_BODY_BYTES;
+/** Hex characters of the content hash in a generated cover name; `GENERATED_COVER_RE` below must say the same number. */
+export const COVER_HASH_HEX = 16;
 export const COVER_POSITIONS = ["top", "center", "bottom"] as const;
 export type CoverPosition = (typeof COVER_POSITIONS)[number];
 /** A name this code generates (`cover-<16 hex of sha256>.<ext>`). Only such a name may ever be deleted as an orphan. */
@@ -72,6 +74,7 @@ export function validateCoverMessage(raw: Record<string, unknown>): { ok: true; 
   if (o.name === undefined && o.data === undefined) {
     return position ? { ok: true, cover: { type: "image", position } } : { ok: false, reason: "cover image needs a file or a position" };
   }
+  if (o.name === undefined || o.data === undefined) return { ok: false, reason: "cover image needs both a name and data" };
   if (typeof o.name !== "string" || o.name.length > 120 || UNSAFE_TEXT.test(o.name) || /[/\\:]/.test(o.name) || !Object.hasOwn(COVER_TYPES, extOf(o.name))) return { ok: false, reason: "cover must be a png, jpg or webp file" };
   if (typeof o.data !== "string" || o.data.length === 0 || o.data.length > MAX_COVER_BASE64 || o.data.length % 4 !== 0 || !B64.test(o.data)) return { ok: false, reason: `cover must be at most ${MAX_COVER_BYTES / 1024} KiB` };
   return { ok: true, cover: { type: "image", name: o.name, data: o.data, ...(position ? { position } : {}) } };

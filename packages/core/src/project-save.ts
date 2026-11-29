@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { CONFIG_FILE, parseProject, setProject, resolveLogo, type ProjectInput, type ProjectOptions } from "./config.ts";
 import { gitUnstage, repoRoot } from "./git.ts";
 import { isPlainSvg } from "./svg-check.ts";
-import { COVER_TYPES, GENERATED_COVER_RE, GENERATED_LOGO_RE, LOGO_HASH_HEX, LOGO_TYPES, MAX_COVER_BASE64, MAX_COVER_BYTES, MAX_LOGO_BASE64, MAX_LOGO_BYTES, extOf, type CoverInput, type CoverPosition, type LogoUpload, type ProjectFields, type StoredCover } from "./project-rules.ts";
+import { COVER_HASH_HEX, COVER_TYPES, GENERATED_COVER_RE, GENERATED_LOGO_RE, LOGO_HASH_HEX, LOGO_TYPES, MAX_COVER_BASE64, MAX_COVER_BYTES, MAX_LOGO_BASE64, MAX_LOGO_BYTES, extOf, type CoverInput, type CoverPosition, type LogoUpload, type ProjectFields, type StoredCover } from "./project-rules.ts";
 
 const SIGS: Record<string, (b: Buffer) => boolean> = {
   png: (b) => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
@@ -45,7 +45,7 @@ const storeLogo = (dir: string, bytes: Buffer, ext: string) => storeImage(dir, "
 
 async function storeImage(dir: string, prefix: "logo" | "cover", bytes: Buffer, ext: string): Promise<{ name: string; created: boolean }> {
   const what = prefix;
-  const name = `${prefix}-${createHash("sha256").update(bytes).digest("hex").slice(0, LOGO_HASH_HEX)}.${ext}`;
+  const name = `${prefix}-${createHash("sha256").update(bytes).digest("hex").slice(0, prefix === "cover" ? COVER_HASH_HEX : LOGO_HASH_HEX)}.${ext}`;
   const file = resolve(dir, name);
   try {
     // O_EXCL | O_NOFOLLOW: never overwrite, never write through a symlink planted at the generated name.
@@ -88,7 +88,9 @@ export async function saveProject(dir: string, fields: ProjectFields, opts: Proj
     stored = await storeLogo(dir, bytes, ext);
   }
   const keep = stored?.name;
-  const orphan = previous && previous !== keep ? await orphanOf(dir, previous) : undefined;
+  const coverPath = before !== null && before !== "symlink" ? parseProject(before.toString("utf8")).cover : undefined;
+  // Never delete a file the cover still names.
+  const orphan = previous && previous !== keep && !(coverPath?.type === "image" && coverPath.path === previous) ? await orphanOf(dir, previous) : undefined;
   try {
     if (stored) {
       await resolveLogo(dir, stored.name);
