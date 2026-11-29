@@ -12,6 +12,7 @@
 - **Depends on:** CLI-multi-project-server
 - **Touches:** `packages/cli/src/main.ts`, `packages/cli/src/open.ts`, `packages/cli/src/app-window.ts` (new: browser detection and launch), `packages/cli/src/open-cmd.ts` (new), `packages/cli/test/`
 - **Sprint:** S1
+- **Estimate:** 5
 
 ## Goal
 `gitask open [dir] [--home] [--browser <path>] [--no-app] [--port]`, plus `gitask projects` (list with open/late counts) and `gitask projects remove <name|path>`. Resolve dir to `repoRoot` and Tasks dir (respect `--dir`); a missing Tasks dir fails with a hint to `gitask init`, creating nothing. Reuse a running server or start one detached; open Chrome/Edge/Chromium/Brave with `--app=<url>` and a dedicated `--user-data-dir` under `~/.gitask/browser`, else the default browser via `open.ts`. The launched URL carries only `?code=`, never the token.
