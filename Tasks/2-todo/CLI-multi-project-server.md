@@ -11,6 +11,7 @@
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/serve.md`
 - **Depends on:** Core-project-summary, Core-project-cover
 - **Touches:** `packages/cli/src/serve.ts`, `packages/cli/src/handler.ts` (only if a seam is needed), `packages/cli/src/server-state.ts` (new: `~/.gitask` files), `packages/cli/src/projects.ts` (new: registry + validator), `packages/cli/test/`
+- **Sprint:** S1
 
 ## Goal
 One background server serving many projects: `server.json` (0600) and `projects.json` under `~/.gitask` (`GITASK_HOME` override), health check and stale recovery, `project=<id>` on every project-scoped endpoint, a lazy `createHandler` Map with per-project queues, `/api/health`, `/api/projects/*`, `/api/home`, `/api/cover`, `/api/events?scope=home`, SSE watchers only while clients exist, missing projects tolerated, optional `--idle-exit`. Plain `gitask serve` stays exactly as today.
