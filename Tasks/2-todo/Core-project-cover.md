@@ -12,6 +12,7 @@
 - **Depends on:** none
 - **Touches:** `packages/core/src/config.ts` (`parseProject`, `readCoverBytes`), `packages/core/src/project-save.ts`, `packages/core/src/project-rules.ts`, `packages/core/src/protocol.ts` (`setCover` message and validation), `packages/core/src/index.ts`, tests
 - **Sprint:** S1
+- **Estimate:** 5
 
 ## Goal
 `project.cover` in `Tasks/gitask.json`: `{type:"color", value}` (uses `isColor`) or `{type:"image", path:"cover-<16 hex>.<ext>", position}`. Image goes through the logo pipeline end to end: content sniffing, `O_EXCL|O_NOFOLLOW`, sha256 naming, safe delete of our own replaced file, commit `gitask.json` plus image by pathspec only when `gitask.json` is tracked. png/jpg/jpeg/webp only (no SVG, no gif), 1 MiB cap. `position` top|center|bottom.
