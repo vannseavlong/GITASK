@@ -1,7 +1,7 @@
 import { assertSprintOpen, handleSprintMessage } from "./sprint-host.ts";
 import * as vscode from "vscode";
 import { basename, join } from "node:path";
-import { addColumn, addSubtask, assignIds, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, initTasks, loadBoard, logoDataUrl, moveTask, readLogoBytes, readPeople, saveProject, serialQueue, setColumnColor, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, setTaskSprint } from "gitask-core";
+import { addColumn, addSubtask, assignIds, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, initTasks, loadBoard, logoDataUrl, moveTask, readLogoBytes, readPeople, saveCover, saveProject, serialQueue, setColumnColor, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, setTaskSprint } from "gitask-core";
 import { readDefaultView, readGithubConfig } from "gitask-core";
 import { taskActivityCached } from "gitask-core";
 import { syncFromDialog, syncGithub } from "./github.ts";
@@ -287,6 +287,14 @@ function openBoard(ctx: vscode.ExtensionContext, view?: string): void {
         }
         return post();
       }
+      case "setCover":
+        try {
+          await saveCover(dir, m.cover, { commit: cfg.get<boolean>("autoCommit", true) });
+          send({ type: "coverSaved", ok: true });
+        } catch (e) {
+          send({ type: "coverSaved", ok: false, error: `could not save the cover: ${(e as Error).message}` });
+        }
+        return post();
       case "addSubtask":
       case "setSubtaskAssignee":
       case "setSubtaskLane": {

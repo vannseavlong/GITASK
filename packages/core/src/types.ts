@@ -79,11 +79,17 @@ export interface ProjectLogo {
   version?: string;
 }
 
+/** The project cover: a colour, or a validated image file inside `Tasks/` (no bytes here; hosts serve it). */
+export type ProjectCover =
+  | { type: "color"; value: string }
+  | { type: "image"; path: string; position: "top" | "center" | "bottom"; mime: string; version?: string };
+
 /** Project identity from `Tasks/gitask.json`. Present on a board only when a title, subtitle or logo is set. */
 export interface Project {
   title?: string;
   subtitle?: string;
   logo?: ProjectLogo;
+  cover?: ProjectCover;
   layout: ProjectLayout;
 }
 
