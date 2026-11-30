@@ -62,7 +62,7 @@ export function createHttpHost(base = "", opts: { multi?: boolean } = {}): Host 
   async function post(m: WebviewMessage): Promise<void> {
     await ready;
     try {
-      const r = await fetch(`${base}${q("/api/message")}`, { method: "POST", headers: { ...headers(), "Content-Type": "application/json", ...(m.type === "setProject" && m.logo ? { "X-Gitask-Upload": "logo" } : {}) }, body: JSON.stringify(m) });
+      const r = await fetch(`${base}${q("/api/message")}`, { method: "POST", headers: { ...headers(), "Content-Type": "application/json", ...(m.type === "setProject" && m.logo ? { "X-Gitask-Upload": "logo" } : m.type === "setCover" && m.cover && "data" in m.cover ? { "X-Gitask-Upload": "cover" } : {}) }, body: JSON.stringify(m) });
       const body = (await r.json().catch(() => ({}))) as { reply?: HostMessage; error?: string };
       if (body.reply && body.reply.type !== "board") emitMsg(body.reply);
       else if (!r.ok) emitMsg({ type: "error", message: body.error ?? `request failed (${r.status})` });
@@ -122,6 +122,7 @@ export function createHttpHost(base = "", opts: { multi?: boolean } = {}): Host 
       if (!r.ok) throw new Error(r.error);
       return r.json;
     },
+    setLocalCover: (id, cover) => result("/api/projects/cover", { id, cover }),
     addProject: (path) => result("/api/projects/add", { path }),
     renameProject: (id, name) => result("/api/projects/rename", { id, name }),
     reorderProjects: (ids) => result("/api/projects/reorder", { ids }),
@@ -176,6 +177,10 @@ export function createHttpHost(base = "", opts: { multi?: boolean } = {}): Host 
     },
     onBoard(cb) { boardSubs.add(cb); return () => void boardSubs.delete(cb); },
     onMessage(cb) { msgSubs.add(cb); return () => void msgSubs.delete(cb); },
+    async coverSrc(cover) {
+      await ready;
+      return `${base}${q(`/api/cover?token=${encodeURIComponent(token)}`)}&v=${encodeURIComponent(`${cover.path}|${cover.version ?? ""}`)}`;
+    },
     async logoSrc(logo) {
       await ready;
       return `${base}${q(`/api/logo?token=${encodeURIComponent(token)}`)}&v=${encodeURIComponent(`${logo.path}|${logo.version ?? ""}`)}`;

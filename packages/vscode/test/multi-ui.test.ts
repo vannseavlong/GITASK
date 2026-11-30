@@ -130,3 +130,55 @@ test("myRows merges projects, sorts by due (no date last), uses the column label
   assert.deepEqual(peopleIds(data), ["ann", "zed"]);
   assert.deepEqual(myRows(undefined), []);
 });
+
+import { coverFileProblem, coverSavedReply, hasCoverPlan, normalizeHex, planCover } from "../../ui/src/lib/cover-diff.ts";
+
+const savedColor = { type: "color", value: "#336699" } as const;
+const savedImage = { type: "image", path: "cover-0123456789abcdef.png", position: "center", mime: "image/png" } as const;
+const up = { name: "b.png", data: "AAAA" };
+
+test("planCover: nothing changed means nothing to save", () => {
+  assert.deepEqual(planCover(undefined, undefined, { kind: "none" }, false), {});
+  assert.deepEqual(planCover(savedColor, undefined, { kind: "color", value: "#336699" }, false), {});
+  assert.deepEqual(planCover(savedColor, undefined, { kind: "color", value: "#336699".toUpperCase() }, false), {}, "case does not matter");
+  assert.deepEqual(planCover(savedImage, undefined, { kind: "image", position: "center" }, false), {});
+  assert.equal(hasCoverPlan({}), false);
+});
+
+test("planCover: repo changes", () => {
+  assert.deepEqual(planCover(undefined, undefined, { kind: "color", value: "#ABCDEF" }, false), { repo: { cover: { type: "color", value: "#abcdef" } } });
+  assert.deepEqual(planCover(savedColor, undefined, { kind: "none" }, false), { repo: { cover: null } });
+  assert.deepEqual(planCover(undefined, undefined, { kind: "image", upload: up, position: "top" }, false), { repo: { cover: { type: "image", name: "b.png", data: "AAAA", position: "top" } } });
+  assert.deepEqual(planCover(savedImage, undefined, { kind: "image", position: "bottom" }, false), { repo: { cover: { type: "image", position: "bottom" } } });
+  assert.deepEqual(planCover(undefined, undefined, { kind: "image", position: "top" }, false), {}, "an image position with no image is not a cover");
+  assert.deepEqual(planCover(savedColor, undefined, { kind: "color", value: "red" }, false), {}, "an invalid colour is never sent");
+});
+
+test("planCover: the colour kept on this machine", () => {
+  assert.deepEqual(planCover(savedColor, undefined, { kind: "color", value: "#112233" }, true), { local: { set: "#112233" } });
+  assert.deepEqual(planCover(savedColor, "#112233", { kind: "color", value: "#112233" }, true), {}, "already set");
+  assert.deepEqual(planCover(savedColor, "#112233", { kind: "color", value: "#445566" }, true), { local: { set: "#445566" } });
+  assert.deepEqual(planCover(savedColor, "#112233", { kind: "color", value: "#336699" }, false), { local: { clear: true } }, "back to the repo's cover");
+  assert.deepEqual(planCover(savedColor, "#112233", { kind: "none" }, false), { local: { clear: true }, repo: { cover: null } });
+  assert.deepEqual(planCover(undefined, "#112233", { kind: "image", upload: up, position: "center" }, true), { local: { clear: true }, repo: { cover: { type: "image", name: "b.png", data: "AAAA", position: "center" } } }, "an image must not stay hidden behind a local colour");
+  assert.equal(hasCoverPlan({ local: { clear: true } }), true);
+});
+
+test("coverFileProblem and normalizeHex and coverSavedReply", () => {
+  assert.equal(coverFileProblem("a.png", 10), undefined);
+  assert.equal(coverFileProblem("a.JPEG", 10), undefined);
+  assert.equal(coverFileProblem("a.webp", 10), undefined);
+  assert.match(coverFileProblem("a.svg", 10)!, /SVG and GIF/);
+  assert.match(coverFileProblem("a.gif", 10)!, /png, jpg or webp/);
+  assert.match(coverFileProblem("a", 10)!, /png, jpg or webp/);
+  assert.match(coverFileProblem("a.png", 0)!, /empty/);
+  assert.match(coverFileProblem("a.png", 1024 * 1024 + 1)!, /1024 KiB/);
+  assert.equal(normalizeHex(" ABCDEF "), "#abcdef");
+  assert.equal(normalizeHex("#12AB34"), "#12ab34");
+  for (const bad of ["", "#fff", "12345g", "#1234567", "rgb(1,2,3)", "##112233"]) assert.equal(normalizeHex(bad), undefined, bad);
+  assert.deepEqual(coverSavedReply({ type: "coverSaved", ok: true }), { ok: true });
+  assert.deepEqual(coverSavedReply({ type: "coverSaved", ok: false, error: "nope" }), { ok: false, error: "nope" });
+  assert.equal((coverSavedReply({ type: "coverSaved", ok: false }) as { error: string }).error, "Could not save the cover.");
+  assert.equal(coverSavedReply({ type: "projectSaved", ok: true }), undefined);
+  assert.equal(coverSavedReply(null), undefined);
+});
