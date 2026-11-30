@@ -29,6 +29,15 @@ Sprint scope (see [sprints.md](sprints.md)): pure logic in `packages/vscode/src/
 
 Configurable fields (see [config.md](config.md#fields)): `packages/core/src/field-filter.ts` has no imports besides types, so the UI imports it as is through the `@core-src` alias (`vite.config.ts`, `tsconfig.json`). `shell/logic.ts` `derive()` applies it after the people filter and before the text filter; the selection is `UiState.fields` (`{ key: ids }`, a viewing preference, never committed). `components/fields.tsx` holds `FieldFilters` (one filter button per field in the filter bar, drawn only when `Board.config.fields` exists), `FieldBadges` (card, list title, sub-task row) and `FieldPicker` (detail panel, sub-task row). The pickers send `setTaskField` / `setSubtaskField`; `validateMessage` checks the shape (key and ids are slugs, at most 30, no duplicates) and each host checks the key and ids against `gitask.json` through core before writing. `SubtaskRows` hides sub-tasks that do not match an active selection when another sub-task of the task does.
 
+## Multi-project mode
+
+`gitask open` serves the page with `data-mode="multi"` on `#root` ([serve.md](serve.md#multi-project-mode)); `createHost()` then builds `HttpHost` with `multi: true` and the host gets an optional `Host.multi` (`MultiHost` in `host/types.ts`). VS Code and plain `gitask serve` never set it, so they show no Home, no switcher and send the same requests as before (a test checks the paths).
+
+- **Address:** `?project=<10 hex id>` is that project's board, `?view=home` (or no valid project) is Home (`parseRoute` in `lib/multi.ts`). The sign-in `?code=` is removed from the address after the exchange, but `project` and `view` stay (`keepQuery`), so a reload lands on the same page. Switching project or going Home loads the new address (`navigate`), so a page only ever has one project's board and event stream.
+- **Requests:** every project-scoped request (`/api/board`, `/api/message`, `/api/report`, `/api/events`, `/api/logo`) carries `project=<id>` (`scoped`). Management calls (`/api/projects`, `/api/projects/add|rename|reorder|remove`, `/api/home`) are on `MultiHost`.
+- **UI:** `shell/multi-bar.tsx` (Home button, project switcher with colour tile, name, path, open count and a "missing" badge, and "Manage projects") above the project header; `components/manage-projects-dialog.tsx` (rename, move up or down, remove with an inline "files are not deleted" confirm, add by a typed path with the server's reason shown inline; no folder browser). `home/home-page.tsx` is Home. A project without a cover colour gets a stable colour from its id (`lib/cover.ts`).
+- **Mock page:** `?multi=1` (dev and `build:mock` only) fakes the shared server (`host/mock-multi.ts`).
+
 ## Webview and CSP
 
 `packages/vscode/src/html.ts` (`uiHtml`) builds the page; `extension.ts` passes `asWebviewUri` links to `dist/ui/ui.js` and `ui.css`. CSP:

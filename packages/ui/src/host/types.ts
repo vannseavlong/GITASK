@@ -1,4 +1,4 @@
-import type { Board, Person } from "gitask-core";
+import type { Board, Person, ProjectSummary } from "gitask-core";
 import type { HostMessage, WebviewMessage } from "@host-src/protocol.ts";
 
 /** What the extension (or server) sends with a board: the core board (`project` is read-only, logo as a path, never bytes) plus view settings. */
@@ -27,6 +27,45 @@ export interface UiState {
   overview?: { all?: Record<string, boolean> };
 }
 
+/** A registered project, as the shared server lists it (multi-project mode only). */
+export interface ProjectInfo {
+  id: string;
+  name: string;
+  path: string;
+  order: number;
+  /** Its folder is gone. */
+  missing: boolean;
+  /** A colour kept on this machine only. */
+  cover?: { type: "color"; value: string };
+}
+
+type Counted = Omit<Extract<ProjectSummary, { columns: unknown }>, "missing">;
+/** One project on Home: its summary, or just `missing`. */
+export type HomeProject = ({ id: string; name: string; path: string; order: number; missing?: false; localCover?: boolean } & Counted) | { id: string; name: string; path: string; order: number; missing: true };
+export interface HomeData {
+  projects: HomeProject[];
+  totals: { projects: number; open: number; late: number; dueThisWeek: number; doneThisWeek: number };
+}
+export type ProjectResult = { ok: true } | { ok: false; error: string };
+
+/** What a host adds in multi-project mode (`gitask open`). Absent in VS Code and plain `gitask serve`: the UI then shows no Home and no switcher. */
+export interface MultiHost {
+  /** The page being shown: one project's board, or Home. */
+  view: "board" | "home";
+  /** The project of the board, `null` on Home. */
+  projectId: string | null;
+  listProjects(): Promise<ProjectInfo[]>;
+  /** Summaries of every project (also used for the open counts in the switcher). */
+  summaries(): Promise<HomeData>;
+  addProject(path: string): Promise<ProjectResult>;
+  renameProject(id: string, name: string): Promise<ProjectResult>;
+  reorderProjects(ids: string[]): Promise<ProjectResult>;
+  /** Forget a project. Its files are never touched. */
+  removeProject(id: string): Promise<ProjectResult>;
+  /** Go to Home or to a project's board (loads that page, so the board and its stream are the new project's only). */
+  navigate(to: { home: true } | { project: string }): void;
+}
+
 /**
  * The one transport the UI talks to. VS Code uses postMessage (VsCodeHost), a browser uses
  * fetch + Server-Sent Events (HttpHost). Screens never import either directly.
@@ -50,4 +89,6 @@ export interface Host {
   logoSrc(logo: { path: string; version?: string }): Promise<string | undefined>;
   loadState(): UiState;
   saveState(state: UiState): void;
+  /** Present only in multi-project mode. */
+  multi?: MultiHost;
 }

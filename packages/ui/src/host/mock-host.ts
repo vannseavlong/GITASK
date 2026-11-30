@@ -1,4 +1,5 @@
 import type { BoardData, Host, UiState } from "./types.ts";
+import { createMockMulti } from "./mock-multi.ts";
 
 function task(col: string, id: string, title: string, extra: Record<string, unknown> = {}) {
   return {
@@ -244,5 +245,6 @@ export function createMockHost(): Host {
     logoSrc: (l) => Promise.resolve(logos.get(l.path) ?? MOCK_LOGO),
     loadState: () => state,
     saveState: (s) => { state = s; },
+    ...(typeof location !== "undefined" && new URLSearchParams(location.search).get("multi") === "1" ? { multi: createMockMulti(location.search) } : {}),
   };
 }

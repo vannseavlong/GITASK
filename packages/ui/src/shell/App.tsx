@@ -9,6 +9,8 @@ import { ViewTabs } from "./view-tabs.tsx";
 import { resolveOrder, sameOrder } from "@/lib/view-order.ts";
 import { FilterBar } from "./filter-bar.tsx";
 import { ProjectHeader } from "./project-header.tsx";
+import { MultiBar } from "./multi-bar.tsx";
+import { HomePage } from "@/home/home-page.tsx";
 import { StatusBar } from "./status-bar.tsx";
 import { SprintStrip } from "./sprint-strip.tsx";
 import { CompleteSprintDialog } from "@/components/complete-sprint-dialog.tsx";
@@ -24,6 +26,21 @@ import { DetailPanel } from "@/detail/detail-panel.tsx";
 const DEFAULT_ORDER = VIEWS.map((v) => v.id);
 
 export function App({ host, initialView }: { host: Host; initialView: string }) {
+  // Home is its own page in multi-project mode; a board is never loaded for it.
+  if (host.multi?.view === "home") {
+    return (
+      <TooltipProvider>
+        <div className="flex h-full flex-col">
+          <MultiBar multi={host.multi} />
+          <HomePage multi={host.multi} />
+        </div>
+      </TooltipProvider>
+    );
+  }
+  return <BoardApp host={host} initialView={initialView} />;
+}
+
+function BoardApp({ host, initialView }: { host: Host; initialView: string }) {
   const [raw, setRaw] = React.useState<BoardData | null>(null);
   const [error, setError] = React.useState("");
   const [pendingOpen, setPendingOpen] = React.useState<string | null>(null); // a just-created task, opened once the board has it
@@ -77,6 +94,7 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
   return (
     <TooltipProvider>
       <div className="flex h-full flex-col">
+        {host.multi && <MultiBar multi={host.multi} />}
         <ProjectHeader project={raw?.project} host={host} />
         <Tabs
           value={view}
