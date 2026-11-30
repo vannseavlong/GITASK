@@ -53,7 +53,7 @@ export function coverFileProblem(name: string, size: number): string | undefined
   const dot = name.lastIndexOf(".");
   if (dot <= 0 || !Object.hasOwn(COVER_TYPES, name.slice(dot + 1).toLowerCase())) return "Choose a png, jpg or webp image (SVG and GIF are not allowed).";
   if (size === 0) return "That file is empty.";
-  if (size > MAX_COVER_BYTES) return `The cover must be at most ${MAX_COVER_BYTES / 1024} KiB.`;
+  if (size > MAX_COVER_BYTES) return `The cover must be at most ${MAX_COVER_BYTES / 1024 / 1024} MiB.`;
   return undefined;
 }
 

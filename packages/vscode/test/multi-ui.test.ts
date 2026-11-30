@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkName, keepQuery, moveId, parseRoute, routeUrl, scoped } from "../../ui/src/lib/multi.ts";
 import { ID_COLORS, contrast, idColor, readableOn } from "../../ui/src/lib/cover.ts";
+import { daysUntil, greeting, isDueSoon, isOverdue, myRows, peopleIds, statusLabel, statusSegments, timeAgo } from "../../ui/src/lib/home.ts";
+import type { HomeData } from "../../ui/src/host/types.ts";
+import { coverFileProblem, coverSavedReply, hasCoverPlan, normalizeHex, planCover } from "../../ui/src/lib/cover-diff.ts";
 
 const ID = "6e54006e4d";
 
@@ -61,8 +64,6 @@ test("idColor is stable and always one of the palette; readableOn reaches 4.5:1 
   assert.ok(Math.abs(contrast("#000000", "#ffffff") - 21) < 0.01);
 });
 
-import { daysUntil, greeting, isDueSoon, isOverdue, myRows, peopleIds, statusLabel, statusSegments, timeAgo } from "../../ui/src/lib/home.ts";
-import type { HomeData } from "../../ui/src/host/types.ts";
 
 test("parseRoute keeps one-shot hints only for a board, and routeUrl round-trips them", () => {
   assert.deepEqual(parseRoute(`?project=${ID}&task=${encodeURIComponent("/r/Tasks/2-todo/A b.md")}&customize=1`), { view: "board", project: ID, task: "/r/Tasks/2-todo/A b.md", customize: true });
@@ -131,7 +132,6 @@ test("myRows merges projects, sorts by due (no date last), uses the column label
   assert.deepEqual(myRows(undefined), []);
 });
 
-import { coverFileProblem, coverSavedReply, hasCoverPlan, normalizeHex, planCover } from "../../ui/src/lib/cover-diff.ts";
 
 const savedColor = { type: "color", value: "#336699" } as const;
 const savedImage = { type: "image", path: "cover-0123456789abcdef.png", position: "center", mime: "image/png" } as const;
@@ -172,7 +172,7 @@ test("coverFileProblem and normalizeHex and coverSavedReply", () => {
   assert.match(coverFileProblem("a.gif", 10)!, /png, jpg or webp/);
   assert.match(coverFileProblem("a", 10)!, /png, jpg or webp/);
   assert.match(coverFileProblem("a.png", 0)!, /empty/);
-  assert.match(coverFileProblem("a.png", 1024 * 1024 + 1)!, /1024 KiB/);
+  assert.match(coverFileProblem("a.png", 1024 * 1024 + 1)!, /1 MiB/);
   assert.equal(normalizeHex(" ABCDEF "), "#abcdef");
   assert.equal(normalizeHex("#12AB34"), "#12ab34");
   for (const bad of ["", "#fff", "12345g", "#1234567", "rgb(1,2,3)", "##112233"]) assert.equal(normalizeHex(bad), undefined, bad);

@@ -58,6 +58,15 @@ export function ProjectDialog({ host, project, currentLogoSrc, open, onOpenChang
   const [coverFileError, setCoverFileError] = React.useState("");
   const [savedCoverSrc, setSavedCoverSrc] = React.useState<string | undefined>();
   const multi = host.multi;
+  const touchedCover = React.useRef(false); // the user has changed the cover draft: a late answer must not replace it
+  const openToken = React.useRef(0);
+  /** What the host already has, after a step succeeded (so a retry sends only what is left). */
+  const base = React.useRef<{ title?: string; subtitle?: string; layout: ProjectLayout; hasLogo: boolean } | undefined>(undefined);
+  const changeCover = (d: CoverDraft) => {
+    touchedCover.current = true;
+    if (d.kind !== "image" || !d.upload) setCoverFile(undefined); // a removed or replaced file must not keep its preview
+    setCover(d);
+  };
 
   // Start from the saved values each time the dialog opens.
   React.useEffect(() => {
@@ -69,12 +78,18 @@ export function ProjectDialog({ host, project, currentLogoSrc, open, onOpenChang
       const sc = project?.cover;
       setCover(sc?.type === "color" ? { kind: "color", value: sc.value } : sc?.type === "image" ? { kind: "image", position: sc.position } : { kind: "none" });
       setUseLocal(false); setLocalCur(undefined); setCoverFile(undefined); setCoverFileError("");
+      touchedCover.current = false;
+      base.current = undefined;
+      runId.current++; // a save still running from an earlier opening must not carry on
+      const token = ++openToken.current;
       if (multi?.projectId) {
         const id = multi.projectId;
         void multi.listProjects().then((l) => {
           const c = l.find((p) => p.id === id)?.cover?.value;
-          if (!c) return;
-          setLocalCur(c); setUseLocal(true); setCover({ kind: "color", value: c }); // the colour in effect on this machine
+          if (!c || token !== openToken.current) return; // another opening, or closed
+          setLocalCur(c);
+          if (touchedCover.current) return; // the user has already chosen: keep their choice
+          setUseLocal(true); setCover({ kind: "color", value: c }); // the colour in effect on this machine
         }, () => undefined);
       }
       setError("");
@@ -104,7 +119,8 @@ export function ProjectDialog({ host, project, currentLogoSrc, open, onOpenChang
     try {
       const data = toBase64(new Uint8Array(await file.arrayBuffer()));
       setCoverFile({ name: file.name, size: file.size, preview: `data:${file.type || "application/octet-stream"};base64,${data}` });
-      setCover((c) => ({ kind: "image", position: c.kind === "image" ? c.position : "center", upload: { name: file.name, data } }));
+      touchedCover.current = true;
+      setCover((c) => ({ kind: "image", position: c.kind === "image" ? c.position : savedImage?.position ?? "center", upload: { name: file.name, data } }));
       setCoverFileError("");
     } catch {
       setCoverFileError("Could not read that file.");
@@ -153,24 +169,34 @@ export function ProjectDialog({ host, project, currentLogoSrc, open, onOpenChang
     });
 
   const save = async () => {
-    const changes = projectChanges(
-      { title: project?.title, subtitle: project?.subtitle, layout: { ...PROJECT_LAYOUT_DEFAULTS, ...project?.layout }, hasLogo: !!project?.logo },
-      { title, subtitle, layout, logo },
-    );
+    const current = base.current ?? { title: project?.title, subtitle: project?.subtitle, layout: { ...PROJECT_LAYOUT_DEFAULTS, ...project?.layout }, hasLogo: !!project?.logo };
+    const changes = projectChanges(current, { title, subtitle, layout, logo });
+    if (cover.kind === "image" && !cover.upload && !savedImage) return setCoverFileError("Choose a picture, or pick None or Colour.");
     const plan = planCover(project?.cover, localCur, cover, useLocal && !!multi);
     if (!hasChanges(changes) && !hasCoverPlan(plan)) return onOpenChange(false); // nothing changed: send nothing, commit nothing
     setError("");
     setSaving(true);
     const run = ++runId.current;
-    const stale = () => run !== runId.current || !wasOpen.current;
+    const stale = () => run !== runId.current || !wasOpen.current; // closed, or opened again meanwhile
     // One step at a time: header, then the cover in the repo, then the colour kept on this machine. The first failure stops and keeps the draft.
+    let saved = false;
     let result: { ok: true } | { ok: false; error: string } = { ok: true };
-    if (hasChanges(changes)) result = await request({ type: "setProject", ...changes }, projectSavedReply);
-    if (result.ok && plan.repo) result = await request({ type: "setCover", cover: plan.repo.cover }, coverSavedReply);
-    if (result.ok && plan.local && multi?.projectId) result = await multi.setLocalCover(multi.projectId, "set" in plan.local ? { type: "color", value: plan.local.set } : null);
+    if (hasChanges(changes)) {
+      result = await request({ type: "setProject", ...changes }, projectSavedReply);
+      if (result.ok) {
+        saved = true;
+        // The host has the header now: a retry (after a later step fails) must not send it, or a new logo, again.
+        base.current = { title: title.trim() || undefined, subtitle: subtitle.trim() || undefined, layout, hasLogo: logo.kind === "remove" ? false : logo.kind === "new" || !!project?.logo };
+        setLogo({ kind: "keep" });
+      }
+    }
+    if (result.ok && !stale() && plan.repo) { result = await request({ type: "setCover", cover: plan.repo.cover }, coverSavedReply); saved ||= result.ok; }
+    if (result.ok && !stale() && plan.local && multi?.projectId) { result = await multi.setLocalCover(multi.projectId, "set" in plan.local ? { type: "color", value: plan.local.set } : null); saved ||= result.ok; }
+    if (saved) onSaved(); // reload the logo and header even when a later step failed
     if (stale()) return;
     setSaving(false);
-    if (result.ok) { onSaved(); onOpenChange(false); } else setError(result.error);
+    if (result.ok) onOpenChange(false);
+    else setError(result.error);
   };
 
   const set = <K extends keyof ProjectLayout>(k: K, v: ProjectLayout[K]) => setLayout((l) => ({ ...l, [k]: v }));
@@ -187,8 +213,8 @@ export function ProjectDialog({ host, project, currentLogoSrc, open, onOpenChang
             <HeaderView title={title.trim() || undefined} subtitle={subtitle.trim() || undefined} layout={layout} hasLogo={hasLogo} src={previewSrc} alt="Logo preview" />
             {!title.trim() && !subtitle.trim() && !(hasLogo && previewSrc) && <span className="text-xs text-muted-foreground">Nothing to show yet.</span>}
           </section>
-          <CoverPreview draft={cover} imageSrc={cover.kind === "image" ? (coverFile?.preview ?? savedCoverSrc) : undefined} title={title.trim() || project?.title || "Project"} fallbackId={multi?.projectId ?? "0000000000"} />
-          <CoverPicker draft={cover} onDraft={setCover} useLocal={useLocal} onUseLocal={setUseLocal} canLocal={!!multi} uploadName={coverFile?.name} uploadSize={coverFile?.size} fileError={coverFileError} onFile={(f) => void pickCover(f)} hasSavedImage={!!savedImage} />
+          <CoverPreview draft={cover} imageSrc={cover.kind === "image" ? (cover.upload ? coverFile?.preview : savedCoverSrc) : undefined} title={title.trim() || project?.title || "Project"} fallbackId={multi?.projectId ?? "0000000000"} />
+          <CoverPicker draft={cover} onDraft={changeCover} useLocal={useLocal} onUseLocal={setUseLocal} canLocal={!!multi} uploadName={coverFile?.name} uploadSize={coverFile?.size} fileError={coverFileError} onFile={(f) => void pickCover(f)} hasSavedImage={!!savedImage} savedPosition={savedImage?.position} />
           <label className="grid gap-1 text-sm">Title
             <Input value={title} maxLength={MAX_TITLE} onChange={(e) => setTitle(e.target.value)} />
           </label>

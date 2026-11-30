@@ -25,12 +25,14 @@ export function CoverPreview({ draft, imageSrc, title, fallbackId }: { draft: Co
  * The "Cover" section of Customize header: none, a colour (ten swatches or a typed #rrggbb) or a picture (png, jpg, webp) with a
  * position. In multi-project mode a colour can be kept on this machine only. It only edits the draft; the dialog saves it.
  */
-export function CoverPicker({ draft, onDraft, useLocal, onUseLocal, canLocal, uploadName, uploadSize, fileError, onFile, hasSavedImage }: {
+export function CoverPicker({ draft, onDraft, useLocal, onUseLocal, canLocal, uploadName, uploadSize, fileError, onFile, hasSavedImage, savedPosition }: {
   draft: CoverDraft; onDraft: (d: CoverDraft) => void;
   useLocal: boolean; onUseLocal: (v: boolean) => void; canLocal: boolean;
   uploadName?: string; uploadSize?: number; fileError: string; onFile: (f: File) => void;
   /** The repo already has an image cover (so "Picture" can keep it). */
   hasSavedImage: boolean;
+  /** Where the saved image sits; choosing Picture again starts from it. */
+  savedPosition?: CoverPosition;
 }) {
   const [hex, setHex] = React.useState(draft.kind === "color" ? draft.value : "");
   React.useEffect(() => { if (draft.kind === "color") setHex(draft.value); }, [draft.kind === "color" ? draft.value : ""]); // eslint-disable-line react-hooks/exhaustive-deps -- follow swatch picks
@@ -40,7 +42,7 @@ export function CoverPicker({ draft, onDraft, useLocal, onUseLocal, canLocal, up
     if (k === kind) return;
     if (k === "none") onDraft({ kind: "none" });
     else if (k === "color") onDraft({ kind: "color", value: normalizeHex(hex) ?? ID_COLORS[0] });
-    else onDraft({ kind: "image", position: "center" });
+    else onDraft({ kind: "image", position: savedPosition ?? "center" });
   };
   return (
     <fieldset className="grid min-w-0 gap-2">
