@@ -450,11 +450,13 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
   async function searchAll(q: string): Promise<{ project: string; name: string; tasks: { id: string; displayId?: string; title: string; column: string; path: string }[] }[]> {
     const out: { project: string; name: string; tasks: { id: string; displayId?: string; title: string; column: string; path: string }[] }[] = [];
     let total = 0;
-    for (const p of multi!.store.list()) {
-      if (total >= 100) break;
-      if (!existsSync(p.tasksDir)) continue;
-      let board;
-      try { board = await loadBoard(p.tasksDir); } catch { continue; }
+    const list = multi!.store.list();
+    // Boards are read four at a time (not one after another, and not all at once).
+    const boards: (Awaited<ReturnType<typeof loadBoard>> | undefined)[] = [];
+    for (let i = 0; i < list.length; i += 4) boards.push(...(await Promise.all(list.slice(i, i + 4).map((p) => (existsSync(p.tasksDir) ? loadBoard(p.tasksDir).catch(() => undefined) : undefined)))));
+    for (const [i, p] of list.entries()) {
+      const board = boards[i];
+      if (total >= 100 || !board) continue;
       const tasks = board.columns.flatMap((c) => c.tasks)
         .filter((t) => t.title.toLowerCase().includes(q) || t.id.toLowerCase().includes(q) || (t.displayId ?? "").toLowerCase().includes(q))
         .slice(0, Math.min(20, 100 - total))

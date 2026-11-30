@@ -46,7 +46,11 @@ function BoardApp({ host, initialView }: { host: Host; initialView: string }) {
   const [pendingOpen, setPendingOpen] = React.useState<string | null>(host.multi?.taskToOpen ?? null);
   React.useEffect(() => {
     // The one-shot hints (`task`, `customize`) are used now; a reload must not repeat them.
-    if (host.multi?.projectId && (host.multi.taskToOpen || host.multi.customize)) history.replaceState(null, "", `/?project=${host.multi.projectId}`);
+    if (host.multi?.projectId && (host.multi.taskToOpen || host.multi.customize)) {
+      const q = new URLSearchParams(location.search);
+      q.delete("task"); q.delete("customize");
+      history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`); // other parameters (project, the mock's multi=1) stay
+    }
   }, [host]);
   const [ui, setUi] = React.useState<UiState>(() => host.loadState());
   // The Sprint tab exists only with sprints on; a saved or default view that is not there falls back.

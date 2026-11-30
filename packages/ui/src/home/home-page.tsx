@@ -36,7 +36,7 @@ export function HomePage({ multi }: { multi: MultiHost }) {
   const [removing, setRemoving] = React.useState<{ id: string; name: string } | null>(null);
   const [now, setNow] = React.useState(() => Date.now());
 
-  const load = React.useCallback(() => { multi.summaries().then((d) => { setData(d); setError(""); }, (e: unknown) => setError(e instanceof Error ? e.message : String(e))); }, [multi]);
+  const load = React.useCallback(() => { multi.summaries(me || undefined).then((d) => { setData(d); setError(""); }, (e: unknown) => setError(e instanceof Error ? e.message : String(e))); }, [multi, me]);
   React.useEffect(() => { load(); }, [load]);
   React.useEffect(() => multi.watchHome(me || undefined, (d) => { setData(d); setError(""); setNow(Date.now()); }), [multi, me]);
 
@@ -53,7 +53,7 @@ export function HomePage({ multi }: { multi: MultiHost }) {
         <a href="/?view=home" aria-current="page" className="flex items-center gap-2 rounded-md bg-accent px-2 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"><HomeIcon className="size-4" aria-hidden />Home</a>
         <a href="#my-tasks-h" className="flex items-center justify-between gap-2 whitespace-nowrap rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
           <span className="flex items-center gap-2"><ListChecks className="size-4" aria-hidden />My tasks</span>
-          <span className="rounded-full bg-secondary px-1.5 text-xs tabular-nums" aria-label={`${rows.length} tasks`}>{rows.length}</span>
+          <span className="rounded-full bg-secondary px-1.5 text-xs tabular-nums"><span aria-hidden>{rows.length}</span><span className="sr-only">{rows.length} tasks</span></span>
         </a>
         <p className="hidden px-2 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">Projects</p>
         <ul className="flex gap-1 md:flex-col">
@@ -90,7 +90,7 @@ export function HomePage({ multi }: { multi: MultiHost }) {
         {error && <p role="alert" className="mt-3 text-destructive">{error}</p>}
 
         {totals && (
-          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Totals">
+          <div role="group" aria-label="Totals" className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tile label="Open tasks" value={totals.open} />
             <Tile label="Due this week" value={totals.dueThisWeek} />
             <Tile label="Late" value={totals.late} tone="bad" />

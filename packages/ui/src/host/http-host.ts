@@ -117,8 +117,8 @@ export function createHttpHost(base = "", opts: { multi?: boolean } = {}): Host 
       if (!r.ok) throw new Error(r.error);
       return r.json.projects;
     },
-    async summaries(): Promise<HomeData> {
-      const r = await call<HomeData>("GET", `/api/home${meParam()}`);
+    async summaries(me?: string): Promise<HomeData> {
+      const r = await call<HomeData>("GET", `/api/home${me ? `?me=${encodeURIComponent(me)}` : meParam()}`);
       if (!r.ok) throw new Error(r.error);
       return r.json;
     },

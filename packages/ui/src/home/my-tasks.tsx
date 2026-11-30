@@ -30,7 +30,7 @@ export function MyTasks({ multi, rows, today, filter, onFilter }: { multi: Multi
               {shown.map((r) => {
                 const late = isOverdue(r.due, today);
                 return (
-                  <TableRow key={`${r.project}:${r.path}:${r.subtask ?? ""}`} className="cursor-pointer" onClick={() => multi.navigate({ project: r.project, task: r.path })}>
+                  <TableRow key={`${r.project}:${r.path}:${r.line ?? ""}`} className="cursor-pointer" onClick={() => multi.navigate({ project: r.project, task: r.path })}>
                     <TableCell className="whitespace-nowrap font-mono text-xs">{r.displayId ?? r.id}</TableCell>
                     <TableCell className="min-w-48">
                       <button type="button" className="text-left font-medium underline-offset-2 outline-none hover:underline focus-visible:underline focus-visible:ring-1 focus-visible:ring-ring" onClick={(e) => { e.stopPropagation(); multi.navigate({ project: r.project, task: r.path }); }}>{r.title}</button>

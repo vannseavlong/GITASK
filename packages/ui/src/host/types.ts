@@ -61,7 +61,8 @@ export interface MultiHost {
   projectId: string | null;
   listProjects(): Promise<ProjectInfo[]>;
   /** Summaries of every project (also used for the open counts in the switcher). */
-  summaries(): Promise<HomeData>;
+  /** `me` (a person id or name) picks whose tasks are "mine"; without it the stored choice, else each repo's git user. */
+  summaries(me?: string): Promise<HomeData>;
   addProject(path: string): Promise<ProjectResult>;
   renameProject(id: string, name: string): Promise<ProjectResult>;
   reorderProjects(ids: string[]): Promise<ProjectResult>;

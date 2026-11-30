@@ -47,7 +47,7 @@ export function createMockMulti(search: string): MultiHost {
     ...(route.view === "board" && route.task ? { taskToOpen: route.task } : {}),
     ...(route.view === "board" && route.customize ? { customize: true } : {}),
     listProjects: () => Promise.resolve(list.map((p) => ({ ...p }))),
-    summaries: (): Promise<HomeData> => {
+    summaries: (_me?: string): Promise<HomeData> => {
       const projects = list.map((p, i) => summary(p, i));
       const live = projects.filter((p): p is Extract<HomeProject, { open: number }> => !p.missing);
       return Promise.resolve({ projects, totals: { projects: list.length, open: live.reduce((n, p) => n + p.open, 0), late: live.reduce((n, p) => n + p.late, 0), dueThisWeek: live.length * 2, doneThisWeek: live.length } });

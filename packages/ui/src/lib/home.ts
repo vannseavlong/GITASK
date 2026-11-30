@@ -48,14 +48,14 @@ export const isOverdue = (due: string | undefined, today: string): boolean => !!
 /** Overdue, or due within the next 7 days. */
 export const isDueSoon = (due: string | undefined, today: string): boolean => !!due && daysUntil(due, today) <= 7;
 
-export interface MyRow { project: string; projectName: string; id: string; displayId?: string; title: string; column: string; path: string; due?: string; subtask?: string }
+export interface MyRow { project: string; projectName: string; id: string; displayId?: string; title: string; column: string; path: string; due?: string; subtask?: string; /** Line of the sub-task in its file (makes a row unique). */ line?: number }
 
 /** Every open task (or sub-task) of `me` across projects, soonest due first, tasks without a date last. */
 export function myRows(data: HomeData | undefined, statusLabelOf: (project: Live, column: string) => string = (p, c) => p.columns.find((x) => x.id === c)?.label ?? c): MyRow[] {
   const rows: MyRow[] = [];
   for (const p of data?.projects ?? []) {
     if (!isLive(p)) continue;
-    for (const t of p.myTasks) rows.push({ project: p.id, projectName: p.name, id: t.id, ...(t.displayId ? { displayId: t.displayId } : {}), title: t.title, column: statusLabelOf(p, t.column), path: t.path, ...(t.due ? { due: t.due } : {}), ...(t.subtask ? { subtask: t.subtask.text } : {}) });
+    for (const t of p.myTasks) rows.push({ project: p.id, projectName: p.name, id: t.id, ...(t.displayId ? { displayId: t.displayId } : {}), title: t.title, column: statusLabelOf(p, t.column), path: t.path, ...(t.due ? { due: t.due } : {}), ...(t.subtask ? { subtask: t.subtask.text, line: t.subtask.line } : {}) });
   }
   return rows.sort((a, b) => (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99") || a.projectName.localeCompare(b.projectName) || a.id.localeCompare(b.id));
 }
