@@ -63,6 +63,8 @@ export interface MultiHost {
   /** Summaries of every project (also used for the open counts in the switcher). */
   /** `me` (a person id or name) picks whose tasks are "mine"; without it the stored choice, else each repo's git user. */
   summaries(me?: string): Promise<HomeData>;
+  /** Set (`{ type: "color" }`) or clear (`null`) the colour kept on this machine only; it wins over the repo's cover on Home. */
+  setLocalCover(id: string, cover: { type: "color"; value: string } | null): Promise<ProjectResult>;
   addProject(path: string): Promise<ProjectResult>;
   renameProject(id: string, name: string): Promise<ProjectResult>;
   reorderProjects(ids: string[]): Promise<ProjectResult>;
@@ -106,6 +108,8 @@ export interface Host {
   logoSrc(logo: { path: string; version?: string }): Promise<string | undefined>;
   loadState(): UiState;
   saveState(state: UiState): void;
+  /** A URL for the saved cover image in an `<img>` or CSS background, or `undefined` (VS Code shows no preview of a saved cover image). */
+  coverSrc?(cover: { path: string; version?: string }): Promise<string | undefined>;
   /** Present only in multi-project mode. */
   multi?: MultiHost;
 }

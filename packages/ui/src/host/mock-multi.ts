@@ -52,6 +52,7 @@ export function createMockMulti(search: string): MultiHost {
       const live = projects.filter((p): p is Extract<HomeProject, { open: number }> => !p.missing);
       return Promise.resolve({ projects, totals: { projects: list.length, open: live.reduce((n, p) => n + p.open, 0), late: live.reduce((n, p) => n + p.late, 0), dueThisWeek: live.length * 2, doneThisWeek: live.length } });
     },
+    setLocalCover: (id, cover) => { const p = list.find((x) => x.id === id); if (!p) return fail("unknown project"); if (cover) p.cover = cover; else delete p.cover; return ok(); },
     addProject: (path) => {
       if (!path.startsWith("/")) return fail(`${path} is not a folder`);
       if (path.includes("norepo")) return fail(`${path} is not inside a git repository`);

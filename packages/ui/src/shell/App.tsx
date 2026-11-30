@@ -103,7 +103,7 @@ function BoardApp({ host, initialView }: { host: Host; initialView: string }) {
     <TooltipProvider>
       <div className="flex h-full flex-col">
         {host.multi && <MultiBar multi={host.multi} />}
-        <ProjectHeader project={raw?.project} host={host} autoOpen={host.multi?.customize} />
+        <ProjectHeader project={raw?.project} host={host} autoOpen={!!raw && !!host.multi?.customize} />
         <Tabs
           value={view}
           onValueChange={(id) => { update({ view: id }); host.send({ type: "view", id }); }}
