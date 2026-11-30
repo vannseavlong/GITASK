@@ -4,9 +4,9 @@
 - **Repo:** GITASK (packages/cli)
 - **Owner:** SNLRLONG
 - **Tier:** T3 · spawns a detached process, handles the token, launches external programs (security gate) (auto picker, see `PIPELINE.md`)
-- **Claimed by:** none
+- **Claimed by:** claude (sonnet-5-5), 2026-11-30
 - **Worktree:** `GITASK/GITASK-open-command/` · **Branch:** `feat/open-command`
-- **Started / updated:** none / 2026-11-29
+- **Started / updated:** 2026-11-30 / 2026-11-30
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/serve.md`
 - **Depends on:** CLI-multi-project-server
