@@ -3,7 +3,7 @@ import { createMockHost } from "./mock-host.ts";
 import { createVsCodeHost, hasVsCodeApi } from "./vscode-host.ts";
 import type { Host } from "./types.ts";
 
-export type { BoardData, Host, UiState, WebviewMessage, HostMessage, MultiHost, ProjectInfo, HomeData, HomeProject, ProjectResult } from "./types.ts";
+export type { BoardData, Host, UiState, WebviewMessage, HostMessage, MultiHost, ProjectInfo, HomeData, HomeProject, ProjectResult, SearchGroup, CoverInfo, NavTarget } from "./types.ts";
 
 /** Pick the transport for where the UI runs. `__MOCK__` is true only in dev and `--mode mock` builds. */
 export function createHost(): Host {

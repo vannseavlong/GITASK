@@ -4,7 +4,7 @@ import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { existsSync, watch, type FSWatcher } from "node:fs";
 import { networkInterfaces } from "node:os";
 import type { AddressInfo } from "node:net";
-import { COVER_BODY_BYTES, LOGO_BODY_BYTES, projectSummary, readCoverBytes, readDefaultView, readLogoBytes, type BoardView } from "gitask-core";
+import { COVER_BODY_BYTES, LOGO_BODY_BYTES, loadBoard, projectSummary, readCoverBytes, readDefaultView, readLogoBytes, type BoardView } from "gitask-core";
 import { createHandler } from "./handler.ts";
 import { ProjectError, gitUserName, type ProjectEntry, type ProjectStore } from "./projects.ts";
 import { gitaskHome } from "./server-state.ts";
@@ -446,6 +446,24 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
   }
   const publicProject = (p: ProjectEntry) => ({ id: p.id, name: p.name, path: p.root, order: p.order, missing: !existsSync(p.tasksDir), ...(p.cover ? { cover: p.cover } : {}) });
 
+  /** Tasks whose title, file id or T-number contains `q` (lower-case), grouped by project, at most 20 per project and 100 in all. Reads each board fresh; a missing or broken project is skipped. */
+  async function searchAll(q: string): Promise<{ project: string; name: string; tasks: { id: string; displayId?: string; title: string; column: string; path: string }[] }[]> {
+    const out: { project: string; name: string; tasks: { id: string; displayId?: string; title: string; column: string; path: string }[] }[] = [];
+    let total = 0;
+    for (const p of multi!.store.list()) {
+      if (total >= 100) break;
+      if (!existsSync(p.tasksDir)) continue;
+      let board;
+      try { board = await loadBoard(p.tasksDir); } catch { continue; }
+      const tasks = board.columns.flatMap((c) => c.tasks)
+        .filter((t) => t.title.toLowerCase().includes(q) || t.id.toLowerCase().includes(q) || (t.displayId ?? "").toLowerCase().includes(q))
+        .slice(0, Math.min(20, 100 - total))
+        .map((t) => ({ id: t.id, ...(t.displayId ? { displayId: t.displayId } : {}), title: t.title, column: t.column, path: t.path }));
+      if (tasks.length) { out.push({ project: p.id, name: p.name, tasks }); total += tasks.length; }
+    }
+    return out;
+  }
+
   /** Multi-mode endpoints that are not about one project. Returns true when it answered. */
   async function multiRoutes(req: IncomingMessage, res: ServerResponse, url: URL, path: string): Promise<boolean> {
     const store = multi!.store;
@@ -453,6 +471,11 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
     // A one-time sign-in code for a browser window, for a local client that holds the token (`gitask open`). Same code the page exchanges at /api/auth.
     if (req.method === "POST" && path === "/api/code") { json(res, 200, { code: issueCode() }); return true; }
     if (req.method === "GET" && path === "/api/projects") { json(res, 200, { projects: store.list().map(publicProject) }); return true; }
+    if (req.method === "GET" && path === "/api/search") {
+      const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100).toLowerCase();
+      json(res, 200, { query: q, results: q ? await searchAll(q) : [] });
+      return true;
+    }
     if (req.method === "GET" && path === "/api/home") {
       try { json(res, 200, await buildHome(url.searchParams.get("me")?.slice(0, 200) || undefined)); } catch (e) { json(res, 500, { error: (e as Error).message }); }
       return true;

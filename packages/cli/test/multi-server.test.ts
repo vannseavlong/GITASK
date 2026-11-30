@@ -417,3 +417,22 @@ test("a Tasks folder name that is hidden or node_modules is refused", async () =
   await assert.rejects(resolveProjectPath(a.root, ".git"), /one plain folder name/);
   await assert.rejects(resolveProjectPath(a.root, "node_modules"), /one plain folder name/);
 });
+
+test("/api/search finds tasks by title, file id or T-number across projects, grouped, and needs the token", async () => {
+  const s = await boot();
+  const a = repo("alpha"), b = repo("beta"), c = repo("gamma");
+  writeFileSync(join(a.tasks, "2-todo", "alpha-demo.md"), "# Login page\n\n- **ID:** T-0042\n");
+  writeFileSync(join(b.tasks, "2-todo", "beta-demo.md"), "# Fix LOGIN bug\n");
+  for (const r of [a, b, c]) await add(s, r.root);
+  rmSync(c.tasks, { recursive: true }); // a missing project is skipped
+  const res = await call(s, "GET", "/api/search?q=login");
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.json.results.map((g: any) => g.tasks.map((t: any) => t.title)), [["Login page"], ["Fix LOGIN bug"]]);
+  assert.equal(res.json.results[0].tasks[0].displayId, "T-0042");
+  assert.equal((await call(s, "GET", "/api/search?q=t-0042")).json.results.length, 1);
+  assert.equal((await call(s, "GET", "/api/search?q=beta-demo")).json.results[0].tasks[0].id, "beta-demo");
+  assert.deepEqual((await call(s, "GET", "/api/search?q=")).json.results, []);
+  assert.deepEqual((await call(s, "GET", "/api/search?q=zzzzzz")).json.results, []);
+  assert.equal((await call(s, "GET", "/api/search?q=login", { token: null })).status, 401);
+  assert.ok(JSON.stringify(res.json).length < 5000);
+});
