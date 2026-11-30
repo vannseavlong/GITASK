@@ -3,13 +3,17 @@
 
 export const PROJECT_ID = /^[0-9a-f]{10}$/;
 
-export type Route = { view: "board"; project: string } | { view: "home"; project: null };
+/** `task` (a task file path to open in the detail panel) and `customize` (open "Customize header") are one-shot hints for the first load of a board. */
+export type Route = { view: "board"; project: string; task?: string; customize?: true } | { view: "home"; project: null };
 
 /** What the address asks for. `?view=home` is Home; `?project=<id>` is that project's board; anything else is Home. A malformed id is ignored. */
 export function parseRoute(search: string): Route {
   const q = new URLSearchParams(search);
   const p = q.get("project") ?? "";
-  if (q.get("view") !== "home" && PROJECT_ID.test(p)) return { view: "board", project: p };
+  if (q.get("view") !== "home" && PROJECT_ID.test(p)) {
+    const task = q.get("task") ?? "";
+    return { view: "board", project: p, ...(task && task.length <= 1024 && !/[\u0000-\u001f]/.test(task) ? { task } : {}), ...(q.get("customize") === "1" ? { customize: true as const } : {}) };
+  }
   return { view: "home", project: null };
 }
 
@@ -32,8 +36,9 @@ export function scoped(path: string, project: string | null): string {
 }
 
 /** Where a click on Home or on a project goes. */
-export const routeUrl = (to: { home: true } | { project: string }): string =>
-  "home" in to ? "/?view=home" : `/?project=${encodeURIComponent(to.project)}`;
+export type NavTarget = { home: true } | { project: string; task?: string; customize?: true };
+export const routeUrl = (to: NavTarget): string =>
+  "home" in to ? "/?view=home" : `/?project=${encodeURIComponent(to.project)}${to.task ? `&task=${encodeURIComponent(to.task)}` : ""}${to.customize ? "&customize=1" : ""}`;
 
 /** A new order of `ids` with `id` moved one place up (-1) or down (+1); the same array content when it cannot move. */
 export function moveId(ids: readonly string[], id: string, dir: -1 | 1): string[] {

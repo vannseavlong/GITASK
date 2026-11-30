@@ -1,4 +1,4 @@
-import type { BoardData, HomeData, Host, HostMessage, MultiHost, ProjectInfo, ProjectResult, UiState, WebviewMessage } from "./types.ts";
+import type { BoardData, HomeData, Host, HostMessage, MultiHost, ProjectInfo, ProjectResult, SearchGroup, UiState, WebviewMessage } from "./types.ts";
 import { keepQuery, parseRoute, routeUrl, scoped } from "../lib/multi.ts";
 
 type Other = Exclude<HostMessage, { type: "board" }>;
@@ -117,8 +117,8 @@ export function createHttpHost(base = "", opts: { multi?: boolean } = {}): Host 
       if (!r.ok) throw new Error(r.error);
       return r.json.projects;
     },
-    async summaries(): Promise<HomeData> {
-      const r = await call<HomeData>("GET", `/api/home${meParam()}`);
+    async summaries(me?: string): Promise<HomeData> {
+      const r = await call<HomeData>("GET", `/api/home${me ? `?me=${encodeURIComponent(me)}` : meParam()}`);
       if (!r.ok) throw new Error(r.error);
       return r.json;
     },
@@ -126,6 +126,31 @@ export function createHttpHost(base = "", opts: { multi?: boolean } = {}): Host 
     renameProject: (id, name) => result("/api/projects/rename", { id, name }),
     reorderProjects: (ids) => result("/api/projects/reorder", { ids }),
     removeProject: (id) => result("/api/projects/remove", { id }),
+    async search(qText) {
+      const r = await call<{ results: SearchGroup[] }>("GET", `/api/search?q=${encodeURIComponent(qText.slice(0, 100))}`);
+      if (!r.ok) throw new Error(r.error);
+      return r.json.results;
+    },
+    async projectLogoSrc(id, logo) {
+      await ready;
+      return `${base}/api/logo?token=${encodeURIComponent(token)}&project=${encodeURIComponent(id)}&v=${encodeURIComponent(`${logo.path}|${logo.version ?? ""}`)}`;
+    },
+    async projectCoverSrc(id, cover) {
+      await ready;
+      return `${base}/api/cover?token=${encodeURIComponent(token)}&project=${encodeURIComponent(id)}&v=${encodeURIComponent(`${cover.path}|${cover.version ?? ""}`)}`;
+    },
+    watchHome(me, cb) {
+      let es: EventSource | undefined;
+      let stopped = false;
+      void ready.then(() => {
+        if (stopped || typeof EventSource === "undefined") return;
+        es = new EventSource(`${base}/api/events?scope=home&token=${encodeURIComponent(token)}${me ? `&me=${encodeURIComponent(me)}` : ""}`);
+        es.addEventListener("home", (ev) => { try { cb(JSON.parse((ev as MessageEvent<string>).data) as HomeData); } catch { /* ignore a bad frame */ } });
+      });
+      return () => { stopped = true; es?.close(); };
+    },
+    ...(route.view === "board" && route.task ? { taskToOpen: route.task } : {}),
+    ...(route.view === "board" && route.customize ? { customize: true } : {}),
     navigate: (to) => location.assign(routeUrl(to)),
   };
 

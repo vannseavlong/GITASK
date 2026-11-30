@@ -59,6 +59,7 @@ A client reuses `server.json` only after `liveServer(version)`: the pid is alive
 | `POST /api/projects/rename { id, name }`, `reorder { ids }`, `remove { id }` | registry edits. Removing never touches files |
 | `POST /api/projects/cover { id, cover }` | sets (`{ type: "color", value }`) or clears (`null`) the local colour |
 | `GET /api/home?me=` | one summary per project (`projectSummary` in core) plus totals. A missing or broken project is `{ id, name, path, order, missing: true }` and never fails the response. `me` defaults to each repo's `git config user.name` |
+| `GET /api/search?q=` | tasks whose title, file id or T-number contains `q` (at most 100 characters), grouped by project, at most 20 per project and 100 in all; missing projects are skipped |
 | `GET /api/events?scope=home` | SSE `event: home` with the same payload, debounced; sent on connect and when any project changes |
 | `GET /api/cover?project=` | the cover image (`readCoverBytes`), served like the logo: fixed `Content-Type`, `nosniff`, `default-src 'none'; sandbox`; the token may come in the query. Also available in plain `gitask serve` |
 

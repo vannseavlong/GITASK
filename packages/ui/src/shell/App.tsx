@@ -31,7 +31,6 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
     return (
       <TooltipProvider>
         <div className="flex h-full flex-col">
-          <MultiBar multi={host.multi} />
           <HomePage multi={host.multi} />
         </div>
       </TooltipProvider>
@@ -43,7 +42,16 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
 function BoardApp({ host, initialView }: { host: Host; initialView: string }) {
   const [raw, setRaw] = React.useState<BoardData | null>(null);
   const [error, setError] = React.useState("");
-  const [pendingOpen, setPendingOpen] = React.useState<string | null>(null); // a just-created task, opened once the board has it
+  // A just-created task, or the task Home's "My tasks" / search asked for, opened once the board has it.
+  const [pendingOpen, setPendingOpen] = React.useState<string | null>(host.multi?.taskToOpen ?? null);
+  React.useEffect(() => {
+    // The one-shot hints (`task`, `customize`) are used now; a reload must not repeat them.
+    if (host.multi?.projectId && (host.multi.taskToOpen || host.multi.customize)) {
+      const q = new URLSearchParams(location.search);
+      q.delete("task"); q.delete("customize");
+      history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`); // other parameters (project, the mock's multi=1) stay
+    }
+  }, [host]);
   const [ui, setUi] = React.useState<UiState>(() => host.loadState());
   // The Sprint tab exists only with sprints on; a saved or default view that is not there falls back.
   const sprintsOn = !!raw?.sprints;
@@ -95,7 +103,7 @@ function BoardApp({ host, initialView }: { host: Host; initialView: string }) {
     <TooltipProvider>
       <div className="flex h-full flex-col">
         {host.multi && <MultiBar multi={host.multi} />}
-        <ProjectHeader project={raw?.project} host={host} />
+        <ProjectHeader project={raw?.project} host={host} autoOpen={host.multi?.customize} />
         <Tabs
           value={view}
           onValueChange={(id) => { update({ view: id }); host.send({ type: "view", id }); }}
