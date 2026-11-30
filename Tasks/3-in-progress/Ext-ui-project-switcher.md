@@ -4,9 +4,9 @@
 - **Repo:** GITASK (packages/ui)
 - **Owner:** SNLRLONG
 - **Tier:** T2 · shared host and header components, new UI mode (auto picker, see `PIPELINE.md`)
-- **Claimed by:** none
+- **Claimed by:** claude (sonnet-5-5), 2026-11-30
 - **Worktree:** `GITASK/GITASK-ui-project-switcher/` · **Branch:** `feat/ui-project-switcher`
-- **Started / updated:** none / 2026-11-29
+- **Started / updated:** 2026-11-30 / 2026-11-30
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/ui.md`
 - **Depends on:** CLI-multi-project-server
@@ -28,3 +28,7 @@
 - [ ] Switching project reloads board and SSE for that project only
 - [ ] Root `CHANGELOG.md` entry added
 - [ ] Worktree and branch removed after merge
+
+## Handed over from CLI-open-command
+- `gitask open` launches `/?code=<code>&project=<id>` (or `&view=home`). `readToken` in `http-host.ts` calls `history.replaceState` and strips the whole query when it sees `code`/`token`: read and keep `project` and `view` first, then strip only `code`/`token`.
+- Multi mode is `data-mode="multi"` on `#root`. Project-scoped requests send `project=<id>` (query) or `X-Gitask-Project`; the SSE and `<img>` URLs need it in the query. Home stream: `/api/events?scope=home[&me=]`, event name `home`.
