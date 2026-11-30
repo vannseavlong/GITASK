@@ -1,6 +1,9 @@
 import { assertSprintOpen, handleSprintMessage } from "./sprint-host.ts";
 import * as vscode from "vscode";
 import { basename, join } from "node:path";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { buildOpenCommand, type Probe as OpenProbe } from "./open-window.ts";
 import { addColumn, addSubtask, assignIds, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, initTasks, loadBoard, logoDataUrl, moveTask, readLogoBytes, readPeople, saveCover, saveProject, serialQueue, setColumnColor, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, setTaskSprint } from "gitask-core";
 import { readDefaultView, readGithubConfig } from "gitask-core";
 import { taskActivityCached } from "gitask-core";
@@ -424,6 +427,37 @@ function openBoard(ctx: vscode.ExtensionContext, view?: string): void {
   }
 }
 
+/** "GITASK: Open in New Window": runs `gitask open <folder>` (bundled CLI, else npx) so the board runs in its own window, outside the extension host. */
+async function openInNewWindow(ctx: vscode.ExtensionContext): Promise<void> {
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  if (!folders.length) return void vscode.window.showErrorMessage("GITASK: open a folder first, then run this command.");
+  let folder = folders[0];
+  if (folders.length > 1) {
+    const pick = await vscode.window.showQuickPick(folders.map((f) => ({ label: f.name, description: f.uri.fsPath, folder: f })), { placeHolder: "Which folder should open in a new window?" });
+    if (!pick) return;
+    folder = pick.folder;
+  }
+  if (folder.uri.scheme !== "file") return void vscode.window.showErrorMessage("GITASK: only folders on this computer can open in a new window.");
+  const probe: OpenProbe = {
+    platform: process.platform,
+    exists: (p) => existsSync(p),
+    which: (cmd) => new Promise((resolve) => execFile(process.platform === "win32" ? "where" : "which", [cmd], { timeout: 3000, windowsHide: true }, (e, out) => resolve(e ? undefined : out.trim().split(/\r?\n/)[0] || undefined))),
+  };
+  const built = await buildOpenCommand(folder.uri.fsPath, { extensionPath: ctx.extensionPath, tasksSetting: vscode.workspace.getConfiguration("gitask").get<string>("tasksDir"), probe });
+  if (!built.ok) return void vscode.window.showErrorMessage(built.error);
+  log?.appendLine(`open in new window (${built.via}): ${built.cmd} ${built.args.join(" ")}`);
+  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "GITASK: opening a new window…" }, () => new Promise<void>((resolve) => {
+    execFile(built.cmd, built.args, { timeout: 120_000, windowsHide: true, cwd: folder.uri.fsPath }, (err, stdout, stderr) => {
+      if (err) {
+        const reason = (stderr || err.message).trim().split(/\r?\n/).filter(Boolean).pop() ?? "unknown error";
+        log?.appendLine(`open in new window failed: ${stderr || err.message}`);
+        vscode.window.showErrorMessage(`GITASK: could not open a new window. ${reason}`);
+      } else if (stdout.trim()) log?.appendLine(stdout.trim());
+      resolve();
+    });
+  }));
+}
+
 export function activate(ctx: vscode.ExtensionContext): void {
   log = vscode.window.createOutputChannel("GITASK");
   ctx.subscriptions.push(log);
@@ -432,6 +466,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("gitask.newTask", () => newTask(ctx)),
     vscode.commands.registerCommand("gitask.initTasks", () => initTasksFolder(ctx)),
     vscode.commands.registerCommand("gitask.syncGithub", () => syncGithub(tasksDir(), log)),
+    vscode.commands.registerCommand("gitask.openWindow", () => openInNewWindow(ctx)),
     ...VIEW_COMMANDS.map((c) => vscode.commands.registerCommand(c.command, () => showView(ctx, c.view))),
   );
 }

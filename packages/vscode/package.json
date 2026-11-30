@@ -31,6 +31,10 @@
         "title": "GITASK: New Task"
       },
       {
+        "command": "gitask.openWindow",
+        "title": "GITASK: Open in New Window"
+      },
+      {
         "command": "gitask.initTasks",
         "title": "GITASK: Initialize Tasks Folder"
       },
