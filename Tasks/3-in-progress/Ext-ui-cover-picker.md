@@ -4,9 +4,9 @@
 - **Repo:** GITASK (packages/ui, packages/vscode)
 - **Owner:** SNLRLONG
 - **Tier:** T2 · shared dialog, new message in both hosts (auto picker, see `PIPELINE.md`)
-- **Claimed by:** none
+- **Claimed by:** claude (sonnet-5-5), 2026-11-30
 - **Worktree:** `GITASK/GITASK-ui-cover-picker/` · **Branch:** `feat/ui-cover-picker`
-- **Started / updated:** none / 2026-11-29
+- **Started / updated:** 2026-11-30 / 2026-11-30
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/ui.md`
 - **Depends on:** Core-project-cover, CLI-multi-project-server
