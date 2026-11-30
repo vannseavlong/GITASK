@@ -2,6 +2,60 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-11-30 · [Ops] feat: Ops-docs-open
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ops-docs-open.md
+- Branch/PR: `docs/open-window`
+- What changed: Docs for gitask open, Home, the project switcher and covers; README and serve/config/ui architecture notes.
+
+## 2026-11-30 · [Ext] feat: Ext-vscode-open-window
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-vscode-open-window.md
+- Branch/PR: `feat/vscode-open-window`
+- What changed: Command "GITASK: Open in New Window" runs gitask open for the workspace folder, outside the workspace directory.
+
+## 2026-11-30 · [Ext] feat: Ext-ui-cover-picker
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-cover-picker.md
+- Branch/PR: `feat/ui-cover-picker`
+- What changed: Pick a colour or banner image as a project cover in the project dialog.
+
+## 2026-11-30 · [Ext] feat: Ext-ui-home
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-home.md
+- Branch/PR: `feat/ui-home`
+- What changed: Home page with a card per project, My tasks and cross-project search.
+
+## 2026-11-30 · [Ext] feat: Ext-ui-project-switcher
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-project-switcher.md
+- Branch/PR: `feat/ui-project-switcher`
+- What changed: Project switcher and Manage projects dialog in the board bar.
+
+## 2026-11-30 · [CLI] feat: CLI-open-command
+- Owner: SNLRLONG
+- Task: Tasks/5-done/CLI-open-command.md
+- Branch/PR: `feat/open-command`
+- What changed: gitask open and gitask projects: app-style window on one shared server.
+
+## 2026-11-30 · [CLI] feat: CLI-multi-project-server
+- Owner: SNLRLONG
+- Task: Tasks/5-done/CLI-multi-project-server.md
+- Branch/PR: `feat/multi-project-server`
+- What changed: gitask serve --multi: one background server for many projects, with Home, search and one-time sign-in code.
+
+## 2026-11-30 · [Core] feat: Core-project-cover
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Core-project-cover.md
+- Branch/PR: `feat/project-cover`
+- What changed: project.cover (colour or banner image) in Tasks/gitask.json, with safe upload and serving.
+
+## 2026-11-30 · [Core] feat: Core-project-summary
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Core-project-summary.md
+- Branch/PR: `feat/project-summary`
+- What changed: projectSummary: open, late and weekly counts for Home.
+
 ## 2026-11-29 · [Ops] feat: Ops-web-analytics
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ops-web-analytics.md
