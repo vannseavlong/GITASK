@@ -64,3 +64,12 @@ test("onlyFolder: one folder opens at once, none or several need a decision", ()
   assert.equal(onlyFolder([]), undefined);
   assert.equal(onlyFolder(["/a", "/b"]), undefined);
 });
+
+test("a gitask.tasksDir that is a path is refused with a clear message instead of opening the wrong board", async () => {
+  for (const setting of ["docs/Tasks", "..\\x", "a/b"]) {
+    const r = await buildOpenCommand("/w/a", { extensionPath: EXT, tasksSetting: setting, probe: probe({ bins: { node: "/usr/bin/node", npx: "/usr/bin/npx" } }) });
+    assert.equal(r.ok, false, setting);
+    assert.match((r as { error: string }).error, /folder name/);
+  }
+  assert.equal((await buildOpenCommand("/w/a", { extensionPath: EXT, tasksSetting: "Board", probe: probe({ bins: { node: "/usr/bin/node", npx: "/usr/bin/npx" } }) })).ok, true);
+});

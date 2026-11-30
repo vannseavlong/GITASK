@@ -12,7 +12,7 @@ export interface Probe {
 
 export type OpenCommand = { ok: true; cmd: string; args: string[]; via: "bundled" | "npx" } | { ok: false; error: string };
 
-const NO_NODE = "GITASK could not find Node.js. Install Node 20 or newer (https://nodejs.org), reopen VS Code and try again.";
+const NO_NODE = "GITASK could not find Node.js. Install Node 20 or newer (https://nodejs.org). If it is installed (nvm, volta, ...), start VS Code from a terminal with `code .` so it sees your PATH.";
 
 /** The Tasks folder name to pass as `--dir`: only a plain name other than `Tasks` (the CLI takes a name, not a path). */
 export function tasksArg(setting: string | undefined): string[] {
@@ -26,6 +26,7 @@ export function tasksArg(setting: string | undefined): string[] {
  * `npx-cli.js` next to `node.exe` is run with Node instead.
  */
 export async function buildOpenCommand(folder: string, o: { extensionPath: string; tasksSetting?: string; probe: Probe }): Promise<OpenCommand> {
+  if (/[\\/]/.test((o.tasksSetting ?? "").trim())) return { ok: false, error: `GITASK: "Open in New Window" needs gitask.tasksDir to be a folder name in the repository root (for example Tasks), not the path "${o.tasksSetting}".` };
   const { join, dirname } = o.probe.platform === "win32" ? win32 : posix; // the paths are the target's, not the machine running the tests
   const node = await o.probe.which("node");
   if (!node) return { ok: false, error: NO_NODE };

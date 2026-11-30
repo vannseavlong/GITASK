@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 import { basename, join } from "node:path";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { buildOpenCommand, type Probe as OpenProbe } from "./open-window.ts";
+import { buildOpenCommand, onlyFolder, type Probe as OpenProbe } from "./open-window.ts";
 import { addColumn, addSubtask, assignIds, createTaskWithFields, deleteColumn, deleteSubtask, editSubtask, updateTask, deleteImpact, deleteTask, describeDeleteImpact, guardMessagePath, initTasks, loadBoard, logoDataUrl, moveTask, readLogoBytes, readPeople, saveCover, saveProject, serialQueue, setColumnColor, setSubtaskAssignee, setSubtaskField, setSubtaskLane, setTaskField, syncPeople, toggleSubtask, unconfirmedDelete, setTaskSprint } from "gitask-core";
 import { readDefaultView, readGithubConfig } from "gitask-core";
 import { taskActivityCached } from "gitask-core";
@@ -431,8 +431,9 @@ function openBoard(ctx: vscode.ExtensionContext, view?: string): void {
 async function openInNewWindow(ctx: vscode.ExtensionContext): Promise<void> {
   const folders = vscode.workspace.workspaceFolders ?? [];
   if (!folders.length) return void vscode.window.showErrorMessage("GITASK: open a folder first, then run this command.");
+  if (vscode.env.remoteName) return void vscode.window.showErrorMessage(`GITASK: "Open in New Window" starts a window on this computer, but VS Code is connected to ${vscode.env.remoteName}. Run \`gitask open\` in a terminal on your own machine instead.`);
   let folder = folders[0];
-  if (folders.length > 1) {
+  if (!onlyFolder(folders.map((f) => f.uri.fsPath))) {
     const pick = await vscode.window.showQuickPick(folders.map((f) => ({ label: f.name, description: f.uri.fsPath, folder: f })), { placeHolder: "Which folder should open in a new window?" });
     if (!pick) return;
     folder = pick.folder;
@@ -447,11 +448,12 @@ async function openInNewWindow(ctx: vscode.ExtensionContext): Promise<void> {
   if (!built.ok) return void vscode.window.showErrorMessage(built.error);
   log?.appendLine(`open in new window (${built.via}): ${built.cmd} ${built.args.join(" ")}`);
   await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "GITASK: opening a new window…" }, () => new Promise<void>((resolve) => {
-    execFile(built.cmd, built.args, { timeout: 120_000, windowsHide: true, cwd: folder.uri.fsPath }, (err, stdout, stderr) => {
+    execFile(built.cmd, built.args, { timeout: 300_000, windowsHide: true, cwd: folder.uri.fsPath }, (err, stdout, stderr) => {
       if (err) {
-        const reason = (stderr || err.message).trim().split(/\r?\n/).filter(Boolean).pop() ?? "unknown error";
+        const reason = err.killed ? "It took longer than 5 minutes (a slow download?). Try again, or run `npx gitask-cli open` in a terminal." : (stderr || err.message).trim().split(/\r?\n/).filter(Boolean).pop() ?? "unknown error";
+        const hint = /SyntaxError|EBADENGINE|Unsupported engine/.test(stderr) ? " GITASK needs Node 20 or newer." : "";
         log?.appendLine(`open in new window failed: ${stderr || err.message}`);
-        vscode.window.showErrorMessage(`GITASK: could not open a new window. ${reason}`);
+        vscode.window.showErrorMessage(`GITASK: could not open a new window. ${reason}${hint}`);
       } else if (stdout.trim()) log?.appendLine(stdout.trim());
       resolve();
     });

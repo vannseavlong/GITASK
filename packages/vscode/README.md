@@ -21,7 +21,7 @@ Open a workspace that has `Tasks/1-backlog/` (or any numbered folders under `Tas
 
 - **GITASK: Open Board** shows the board on the view you used last. Drag a card to another column to move it.
 - **GITASK: Show Overview / Show Board / Show List / Show Timeline / Show Sprint** open (or focus) the board on that view, and it becomes the remembered one.
-- **GITASK: Open in New Window** runs `gitask open` for this folder so the board opens in its own app-style window, outside VS Code, next to all your other projects (needs Node 20 or newer; it uses `npx gitask-cli` unless the CLI is installed with the extension). With several workspace folders it asks which one.
+- **GITASK: Open in New Window** runs `gitask open` for this folder so the board opens in its own app-style window, outside VS Code, next to all your other projects (needs Node 20 or newer; it runs `npx gitask-cli`, so the first run downloads the CLI; it does not work in a remote window). With several workspace folders it asks which one.
 - **GITASK: New Task** creates a task from `Tasks/_TEMPLATE.md`.
 - **GITASK: Initialize Tasks Folder** sets up a new project: it creates `Tasks/1-backlog` to `6-deploy` and a `_TEMPLATE.md`, then opens the board. Safe to run again; it never overwrites.
 
