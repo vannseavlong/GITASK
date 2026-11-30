@@ -53,6 +53,7 @@ A client reuses `server.json` only after `liveServer(version)`: the pid is alive
 | Method and path | Purpose |
 |---|---|
 | `GET /api/health` | `{ ok, version, pid }` (token needed) |
+| `POST /api/code` | `{ code }`: a one-time sign-in code (valid 60 s, once) for a local client that holds the token, so it can open a window without putting the token in argv |
 | `GET /api/projects` | the registry: `{ projects: [{ id, name, path, order, missing, cover? }] }` |
 | `POST /api/projects/add { path, dir? }` | registers a project. The path must be an existing folder inside a git repo whose Tasks folder (`dir`, default `Tasks`, one plain name) exists and is not a symlink; nothing is created. The CLI and the UI's typed "Add project" both use it; there is no endpoint that lists folders. `400` with the reason otherwise; adding the same project again changes nothing |
 | `POST /api/projects/rename { id, name }`, `reorder { ids }`, `remove { id }` | registry edits. Removing never touches files |
@@ -62,3 +63,17 @@ A client reuses `server.json` only after `liveServer(version)`: the pid is alive
 | `GET /api/cover?project=` | the cover image (`readCoverBytes`), served like the logo: fixed `Content-Type`, `nosniff`, `default-src 'none'; sandbox`; the token may come in the query. Also available in plain `gitask serve` |
 
 A project's Tasks folder is watched only while one of its board streams is open and stops when the last one leaves. While a Home stream is open every registered folder is watched. A project whose folder disappears shows as missing; it never crashes the server. `--idle-exit <minutes>` stops the process when nothing has been requested and no stream has been open for that long (off by default).
+
+## `gitask open` and `gitask projects`
+
+Code: `packages/cli/src/open-cmd.ts`, `app-window.ts`.
+
+`gitask open [dir] [--home] [--no-app] [--browser <path>] [--port <n>] [--dir <Tasks folder>]`:
+1. Resolves `dir` (default `.`) to its repo root and Tasks folder (`resolveProjectPath`, the same validator as `POST /api/projects/add`). A folder that is not in a git repo, or has no Tasks folder, fails with a message (`gitask init` is suggested) and nothing is created or started.
+2. Reuses the server in `~/.gitask/server.json` after a health check, or starts `gitask serve --multi --idle-exit 30` detached (no shell, no inherited streams) and waits until it answers (15 s).
+3. Registers the project (`POST /api/projects/add`) and asks for a one-time code (`POST /api/code`).
+4. Opens `http://127.0.0.1:<port>/?code=<code>&project=<id>` (`&view=home` instead of `project` for `--home`). The URL never holds the token (argv is visible in `ps`); the page exchanges the code at `/api/auth` and removes it from the address bar.
+
+The window is the first of Chrome, Edge, Chromium, Brave found (macOS: `/Applications` and `~/Applications`; Windows: Program Files, Program Files (x86), `%LOCALAPPDATA%`, then the `App Paths` registry keys; Linux: `which` over the usual command names), started as `<browser> --app=<url> --user-data-dir=~/.gitask/browser --no-first-run --no-default-browser-check`, so it is a separate window with its own profile. `--browser <path>` uses that program as given (it must exist). With none found, a failed start or `--no-app`, the URL goes to the default browser through `open.ts`.
+
+`gitask projects` lists the registered projects with open and late counts (`projectSummary`; a missing folder is marked). `gitask projects remove <name|path>` forgets one (by name, id, repo path or Tasks path); it also tells a running server, and never touches files.

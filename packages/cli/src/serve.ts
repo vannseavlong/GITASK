@@ -450,6 +450,8 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
   async function multiRoutes(req: IncomingMessage, res: ServerResponse, url: URL, path: string): Promise<boolean> {
     const store = multi!.store;
     if (req.method === "GET" && path === "/api/health") { json(res, 200, { ok: true, version: multi!.version, pid: process.pid }); return true; }
+    // A one-time sign-in code for a browser window, for a local client that holds the token (`gitask open`). Same code the page exchanges at /api/auth.
+    if (req.method === "POST" && path === "/api/code") { json(res, 200, { code: issueCode() }); return true; }
     if (req.method === "GET" && path === "/api/projects") { json(res, 200, { projects: store.list().map(publicProject) }); return true; }
     if (req.method === "GET" && path === "/api/home") {
       try { json(res, 200, await buildHome(url.searchParams.get("me")?.slice(0, 200) || undefined)); } catch (e) { json(res, 500, { error: (e as Error).message }); }
