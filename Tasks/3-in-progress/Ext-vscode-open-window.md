@@ -4,9 +4,9 @@
 - **Repo:** GITASK (packages/vscode)
 - **Owner:** SNLRLONG
 - **Tier:** T2 · new command that spawns a process (auto picker, see `PIPELINE.md`)
-- **Claimed by:** none
+- **Claimed by:** claude (sonnet-5-5), 2026-11-30
 - **Worktree:** `GITASK/GITASK-vscode-open-window/` · **Branch:** `feat/vscode-open-window`
-- **Started / updated:** none / 2026-11-29
+- **Started / updated:** 2026-11-30 / 2026-11-30
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`
 - **Depends on:** CLI-open-command
