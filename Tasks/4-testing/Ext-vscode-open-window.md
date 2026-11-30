@@ -4,7 +4,7 @@
 - **Repo:** GITASK (packages/vscode)
 - **Owner:** SNLRLONG
 - **Tier:** T2 · new command that spawns a process (auto picker, see `PIPELINE.md`)
-- **Claimed by:** claude (sonnet-5-5), 2026-11-30
+- **Claimed by:** none
 - **Worktree:** `GITASK/GITASK-vscode-open-window/` · **Branch:** `feat/vscode-open-window`
 - **Started / updated:** 2026-11-30 / 2026-11-30
 - **Due:**
@@ -18,12 +18,16 @@
 Command "GITASK: Open in New Window" runs `gitask open <workspaceFolder>` with the bundled CLI if available, else `npx gitask-cli`. Clear error if Node is missing. With several workspace folders, ask which one. Optional board-header button runs the same command.
 
 ## Gates
-- [ ] G1 scope  - [ ] G2 static  - [ ] G3 tests (command builder with fakes: bundled vs npx, no Node, many folders, quoting of paths with spaces)  - [ ] G4 run it (VS Code, manual)
-- [ ] G5 code review  - [ ] G6 security (argv built as an array, no shell string)  - [ ] G7 docs sync
-- [ ] G8 PR message  - [ ] G11 changelog
+- [x] G1 scope  - [x] G2 static  - [x] G3 tests (builder with fakes: bundled vs npx, no Node, quoting, many folders, cwd never the workspace)  - [ ] G4 run it (VS Code, manual: not done, needs a human; `gitask-cli` on npm has no `open` until a release)
+- [x] G5 code review  - [x] G6 security (argv array, no shell; review found npx run in the workspace, fixed in 77bed13: neutral cwd, public registry, `--no-workspaces`, trust check)  - [ ] G7 docs sync (in Ops-docs-open)
+- [ ] G8 PR message  - [ ] G11 changelog (in Ops-docs-open)
+
+## Notes
+- The bundled-CLI branch is dead until the extension build ships `dist/gitask.js`; today it uses `npx gitask-cli`.
+- The optional board-header button was not built.
 
 ## Done when
-- [ ] No shell interpolation of the folder path
-- [ ] Existing extension tests unchanged and green
+- [x] No shell interpolation of the folder path
+- [x] Existing extension tests unchanged and green
 - [ ] Root `CHANGELOG.md` entry added
 - [ ] Worktree and branch removed after merge
