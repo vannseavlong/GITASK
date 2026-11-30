@@ -2,6 +2,7 @@ import { join, resolve } from "node:path";
 import { hostWarning, startServer } from "./serve.ts";
 import { AlreadyRunning, startMultiServer } from "./multi-server.ts";
 import { VERSION } from "./version.ts";
+import { openCmd, parseOpenArgs, projectsCmd } from "./open-cmd.ts";
 import { openBrowser } from "./open.ts";
 import { appendChangelog, createTask, initTasks, loadBoard, moveTask, repoRoot } from "gitask-core";
 import type { Board, Task } from "gitask-core";
@@ -38,6 +39,9 @@ const USAGE = `gitask: Kanban over a Tasks/ folder (folder = status)
   gitask github plan [task...]      dry run: what a GitHub sync would create/update and who is notified
   gitask github sync --yes [--allow-repo owner/name] [task...]   apply it (token from GITHUB_TOKEN; needs "github" in
                                     Tasks/gitask.json; --allow-repo is required when that repo is not your origin remote)
+  gitask open [dir] [--home] [--no-app] [--browser <path>] [--port <n>] [--dir <Tasks folder>]
+                                    open the board in its own window (one shared server for all your projects); dir defaults to .
+  gitask projects [remove <name|path>]   list the projects GITASK knows (open and late counts), or forget one (files are never touched)
   gitask serve [--port 4173] [--host 127.0.0.1] [--no-open] [--idle-exit <minutes>]   the board in your browser (local, token-protected)
   gitask serve --multi [--port <n>] [--idle-exit <minutes>]   one shared server for many projects (the one "gitask open" uses)
 
@@ -98,6 +102,10 @@ async function main(argv: string[]) {
   const [cmd, a, b] = positional;
 
   if (!cmd || cmd === "help") return console.log(USAGE);
+  if (cmd === "open" || cmd === "projects") {
+    const words = argv.slice(argv.indexOf(cmd) + 1);
+    return cmd === "open" ? openCmd(parseOpenArgs(words), { version: VERSION }) : projectsCmd(words, { version: VERSION });
+  }
   if (cmd === "init") {
     const r = await initTasks(dir!);
     console.log(r.created.length ? `Created ${dir}\n${r.created.length} item(s). Next: gitask serve` : `${dir} already set up. Nothing changed.`);
