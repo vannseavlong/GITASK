@@ -33,19 +33,20 @@ export function ManageProjectsDialog({ multi, open, onOpenChange, onChanged }: {
     setBusy(true); setError("");
     const r = await job();
     setBusy(false);
-    if (!r.ok) return setError(r.error);
+    if (!r.ok) { setError(r.error); void load(); return; } // the list may be stale (another window changed it): show the truth for the next click
     await load();
     onChanged();
     after?.();
   };
 
   const submitRename = () => {
-    if (!renaming) return;
+    if (!renaming || busy) return;
     const c = checkName(renaming.text);
     if (!c.ok) return setError(c.error);
     void run(() => multi.renameProject(renaming.id, c.name), () => setRenaming(null));
   };
   const submitAdd = () => {
+    if (busy) return;
     if (!path.trim()) return setError("Type the path of a repository folder.");
     void run(() => multi.addProject(path.trim()), () => setPath(""));
   };
@@ -83,8 +84,8 @@ export function ManageProjectsDialog({ multi, open, onOpenChange, onChanged }: {
                   </span>
                   <Button size="icon" variant="ghost" aria-label={`Move ${p.name} up`} disabled={busy || i === 0} onClick={() => void run(() => multi.reorderProjects(moveId(ids, p.id, -1)))}><ArrowUp aria-hidden /></Button>
                   <Button size="icon" variant="ghost" aria-label={`Move ${p.name} down`} disabled={busy || i === list.length - 1} onClick={() => void run(() => multi.reorderProjects(moveId(ids, p.id, 1)))}><ArrowDown aria-hidden /></Button>
-                  <Button size="icon" variant="ghost" aria-label={`Rename ${p.name}`} onClick={() => { setRenaming({ id: p.id, text: p.name }); setError(""); }}><Pencil aria-hidden /></Button>
-                  <Button size="icon" variant="ghost" aria-label={`Remove ${p.name} from the list`} onClick={() => { setRemoving(p.id); setError(""); }}><Trash2 aria-hidden /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Rename ${p.name}`} disabled={busy} onClick={() => { setRenaming({ id: p.id, text: p.name }); setError(""); }}><Pencil aria-hidden /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Remove ${p.name} from the list`} disabled={busy} onClick={() => { setRemoving(p.id); setError(""); }}><Trash2 aria-hidden /></Button>
                 </>
               )}
             </li>

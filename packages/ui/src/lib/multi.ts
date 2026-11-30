@@ -25,7 +25,7 @@ export function keepQuery(search: string): string {
   return s ? `?${s}` : "";
 }
 
-/** `path` with `project=<id>` added (before any hash), or unchanged when there is no project (single-project mode). */
+/** `path` (no `#fragment`) with `project=<id>` appended, or unchanged when there is no project (single-project mode). */
 export function scoped(path: string, project: string | null): string {
   if (!project) return path;
   return `${path}${path.includes("?") ? "&" : "?"}project=${encodeURIComponent(project)}`;

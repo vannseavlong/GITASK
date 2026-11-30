@@ -136,7 +136,7 @@ export function createHttpHost(base = "", opts: { multi?: boolean } = {}): Host 
       void connect();
       await ready;
       const r = await fetch(`${base}${q("/api/board")}`, { headers: headers() });
-      if (!r.ok) throw new Error(r.status === 401 ? "Missing or wrong token: open the URL printed by `gitask serve`." : `server answered ${r.status}`);
+      if (!r.ok) throw new Error(r.status === 401 ? (multi ? "Your sign-in for this window is gone: run `gitask open` again." : "Missing or wrong token: open the URL printed by `gitask serve`.") : `server answered ${r.status}`);
       const b = (await r.json()) as BoardData;
       emitBoard(b);
       void post({ type: "ready" }); // the server backfills task ids and contributors once, then pushes a fresh board

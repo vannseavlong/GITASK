@@ -37,7 +37,9 @@ export function createMockMulti(search: string): MultiHost {
       if (!path.startsWith("/")) return fail(`${path} is not a folder`);
       if (path.includes("norepo")) return fail(`${path} is not inside a git repository`);
       if (path.includes("notasks")) return fail("No Tasks/ folder in " + path + ". Run `gitask init` there first.");
-      list.push({ id: Math.abs([...path].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)).toString(16).padStart(10, "0").slice(0, 10), name: path.split("/").filter(Boolean).pop() ?? "project", path, order: list.length, missing: false });
+      const id = Math.abs([...path].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)).toString(16).padStart(10, "0").slice(0, 10);
+      if (list.some((p) => p.id === id)) return ok(); // already registered: nothing changes, like the real server
+      list.push({ id, name: path.split("/").filter(Boolean).pop() ?? "project", path, order: list.length, missing: false });
       return ok();
     },
     renameProject: (id, name) => { const p = list.find((x) => x.id === id); if (!p) return fail("unknown project"); p.name = name; return ok(); },

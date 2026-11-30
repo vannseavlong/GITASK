@@ -20,7 +20,7 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Black or white, whichever reads better on `bg`; both reach 4.5:1 on every colour except a narrow mid-grey band, where the better one still wins. */
+/** Black or white, whichever reads better on `bg`. The better of the two always reaches at least 4.5:1 (about 4.58 at worst). */
 export function readableOn(bg: string): "#000000" | "#ffffff" {
   return contrast(bg, "#ffffff") >= contrast(bg, "#000000") ? "#ffffff" : "#000000";
 }

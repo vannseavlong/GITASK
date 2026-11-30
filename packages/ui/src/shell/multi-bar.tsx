@@ -26,12 +26,12 @@ export function MultiBar({ multi }: { multi: MultiHost }) {
   const [manage, setManage] = React.useState(false);
 
   const refresh = React.useCallback(() => {
-    multi.listProjects().then((p) => { setProjects(p); setError(""); }, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    multi.listProjects().then((p) => { setProjects(p); setCounts({}); setError(""); }, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [multi]);
   React.useEffect(refresh, [refresh]);
   // Counts need every project's summary, so they are fetched when the list is opened, not on every page load.
   React.useEffect(() => {
-    if (open) multi.summaries().then((d) => setCounts(openCounts(d)), () => undefined);
+    if (open) multi.summaries().then((d) => setCounts(openCounts(d)), () => setError("Could not load the open counts."));
   }, [open, multi]);
 
   const current = projects?.find((p) => p.id === multi.projectId);
