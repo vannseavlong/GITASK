@@ -86,14 +86,16 @@ export function appArgs(url: string, profileDir: string): string[] {
   return [`--app=${url}`, `--user-data-dir=${profileDir}`, "--no-first-run", "--no-default-browser-check"];
 }
 
-export type Spawner = (cmd: string, args: string[]) => void;
+/** Starts a program; resolves once it has really started, rejects when it cannot (missing, not executable, a folder). */
+export type Spawner = (cmd: string, args: string[]) => Promise<void>;
 
 /** Start a program detached, no shell, no inherited streams. Throws when it cannot start (the caller falls back). */
-export const detachedSpawn: Spawner = (cmd, args) => {
-  const child = spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: false });
-  child.on("error", () => undefined);
-  child.unref();
-};
+export const detachedSpawn: Spawner = (cmd, args) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: false });
+    child.once("error", reject); // ENOENT, EACCES and friends arrive here, not as a throw
+    child.once("spawn", () => { child.unref(); resolve(); });
+  });
 
 export interface LaunchOptions {
   url: string;
@@ -118,7 +120,7 @@ export async function launchWindow(o: LaunchOptions): Promise<{ mode: "app"; bro
     if (o.browser && !probe.exists(o.browser)) throw new Error(`--browser: ${o.browser} does not exist`);
     try {
       mkdirSync(o.profileDir, { recursive: true, mode: 0o700 });
-      (o.spawn ?? detachedSpawn)(browser, appArgs(o.url, o.profileDir));
+      await (o.spawn ?? detachedSpawn)(browser, appArgs(o.url, o.profileDir));
       return { mode: "app", browser };
     } catch { /* fall back to the default browser below */ }
   }

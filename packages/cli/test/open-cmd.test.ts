@@ -45,7 +45,7 @@ function deps() {
       return readServerState()!;
     },
     probe: { platform: "darwin", env: {}, home: "/h", exists: (p) => p === "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", which: async () => undefined, registry: async () => undefined },
-    spawn: (cmd, args) => { launched.push({ cmd, args }); },
+    spawn: async (cmd, args) => { launched.push({ cmd, args }); },
     openDefault: (u) => { opened.push(u); },
   };
   return { d, launched, opened, lines, started: () => started };
@@ -53,7 +53,8 @@ function deps() {
 
 test("parseOpenArgs: folder, flags and errors", () => {
   assert.deepEqual(parseOpenArgs([]), { dir: ".", home: false, noApp: false });
-  assert.deepEqual(parseOpenArgs(["../x", "--home", "--no-app", "--browser", "/b", "--port", "4000", "--dir", "Work/Board/"]), { dir: "../x", home: true, noApp: true, browser: "/b", port: 4000, tasks: "Board" });
+  assert.deepEqual(parseOpenArgs(["../x", "--home", "--no-app", "--browser", "/b", "--port", "4000", "--dir", "Board"]), { dir: "../x", home: true, noApp: true, browser: "/b", port: 4000, tasks: "Board" });
+  for (const p of ["Work/Board", "..\\x", "../Tasks"]) assert.throws(() => parseOpenArgs(["--dir", p]), /not a path/, p);
   for (const bad of [["--port"], ["--port", "x"], ["--port", "70000"], ["--nope"], ["a", "b"], ["--browser", "--home"]]) assert.throws(() => parseOpenArgs(bad), undefined, JSON.stringify(bad));
 });
 
@@ -147,6 +148,38 @@ test("--dir names a different Tasks folder; a bad name is refused", async () => 
   await assert.rejects(openCmd(parseOpenArgs([root, "--dir", ".git"]), x.d), /plain folder/);
 });
 
+test("a browser that cannot start (a folder, not executable) falls back to the default browser and says so", async () => {
+  const a = repo("alpha");
+  const x = deps();
+  const realSpawn = (await import("../src/app-window.ts")).detachedSpawn;
+  await assert.rejects(realSpawn(tmpdir(), []), /EACCES|ENOENT/);
+  await assert.rejects(realSpawn(join(tmpdir(), "no-such-browser"), []), /ENOENT/);
+  const ghost = join(tmpdir(), "gitask-no-such-browser"); // never a real program
+  await openCmd(parseOpenArgs([a, "--browser", ghost]), { ...x.d, spawn: realSpawn, probe: { ...x.d.probe!, exists: () => true } });
+  assert.equal(x.opened.length, 1, "fell back to the default browser");
+  assert.match(x.lines.join("\n"), /default browser/);
+  assert.ok(!/window opened with/.test(x.lines.join("\n")));
+});
+
+test("--port that differs from the running server is called out", async () => {
+  const a = repo("alpha");
+  const x = deps();
+  await openCmd(parseOpenArgs([a]), x.d);
+  await openCmd(parseOpenArgs([a, "--port", "65000"]), x.d);
+  assert.match(x.lines.join("\n"), /already running on port \d+; --port only applies/);
+});
+
+test("projects remove does not stop a server of another version", async () => {
+  const a = repo("alpha");
+  const x = deps();
+  await openCmd(parseOpenArgs([a]), x.d);
+  const st = readServerState()!;
+  await projectsCmd(["remove", new ProjectStore().list()[0].id], { version: "0.0.1-other", log: () => undefined });
+  assert.equal(readServerState()?.pid, st.pid, "server.json untouched");
+  const h = await fetch(`http://127.0.0.1:${st.port}/api/health`, { headers: { "X-Gitask-Token": st.token } });
+  assert.equal(h.status, 200, "server still running");
+});
+
 test("the one-time code endpoint needs the token", async () => {
   const s = await startMultiServer({ assets: { js: "1", css: "a{}" }, version: VERSION, port: 0 });
   servers.push(s);
@@ -185,7 +218,7 @@ test("findBrowser Linux: first command on PATH that exists, in order", async () 
 
 test("launchWindow falls back to the default browser when the spawn throws; appArgs is exactly the documented set", async () => {
   const opened: string[] = [];
-  const r = await launchWindow({ url: "http://x/", profileDir: join(home, "p"), browser: "/b", probe: probe({ exists: () => true }), spawn: () => { throw new Error("EACCES"); }, openDefault: (u) => opened.push(u) });
+  const r = await launchWindow({ url: "http://x/", profileDir: join(home, "p"), browser: "/b", probe: probe({ exists: () => true }), spawn: async () => { throw new Error("EACCES"); }, openDefault: (u) => opened.push(u) });
   assert.deepEqual(r, { mode: "default" });
   assert.deepEqual(opened, ["http://x/"]);
   assert.deepEqual(appArgs("http://x/", "/p"), ["--app=http://x/", "--user-data-dir=/p", "--no-first-run", "--no-default-browser-check"]);
@@ -205,8 +238,6 @@ test("projects lists open and late counts and marks a missing one; remove by nam
   lines.length = 0;
   await projectsCmd([], pd);
   assert.match(lines.join("\n"), /gitask-open-beta\S*\s+-\s+-\s+.*\(missing\)/);
-  writeFileSync(join(b, "Tasks"), "");
-  rmSync(join(b, "Tasks"));
   mkdirSync(join(b, "Tasks", "2-todo"), { recursive: true });
   const alphaName = store.list().find((p) => p.root.includes("alpha"))!.name;
   await projectsCmd(["remove", alphaName.toUpperCase()], pd);

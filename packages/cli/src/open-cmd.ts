@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 import { projectSummary } from "gitask-core";
 import { launchWindow, type Probe, type Spawner } from "./app-window.ts";
 import { openBrowser } from "./open.ts";
-import { ProjectError, ProjectStore, resolveProjectPath, type ProjectEntry } from "./projects.ts";
-import { gitaskHome, liveServer, readServerState, removeServerState, type ServerState } from "./server-state.ts";
+import { ProjectStore, resolveProjectPath, type ProjectEntry } from "./projects.ts";
+import { gitaskHome, liveServer, pidAlive, probe, readServerState, type ServerState } from "./server-state.ts";
 
 /** Minutes of silence after which a server started by `gitask open` stops. */
 export const OPEN_IDLE_MINUTES = 30;
@@ -37,7 +37,10 @@ export function parseOpenArgs(words: string[]): OpenArgs {
       const v = words[++i];
       if (v === undefined || v.startsWith("--")) throw new Error(`${w} needs a value`);
       if (w === "--browser") out.browser = v;
-      else if (w === "--dir") out.tasks = v.replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+      else if (w === "--dir") {
+        if (/[\\/]/.test(v)) throw new Error("--dir is the name of the Tasks folder inside the repo (for example Board), not a path");
+        out.tasks = v;
+      }
       else {
         const n = Number(v);
         if (!Number.isInteger(n) || n < 0 || n > 65535) throw new Error("--port must be 0-65535");
@@ -52,7 +55,6 @@ export function parseOpenArgs(words: string[]): OpenArgs {
 
 export interface OpenDeps {
   version: string;
-  store?: ProjectStore;
   /** Start the shared server (detached, in the background) and return once it answers. */
   startServer?: (o: { port?: number; version: string }) => Promise<ServerState>;
   probe?: Probe;
@@ -104,6 +106,7 @@ export async function openCmd(a: OpenArgs, d: OpenDeps): Promise<void> {
   // Validate first, so a wrong folder never starts a server. Nothing is created.
   const r = await resolveProjectPath(a.dir, a.tasks);
   const server = await ensureServer(a, d);
+  if (a.port !== undefined && a.port !== 0 && a.port !== server.port) log(`Note: GITASK is already running on port ${server.port}; --port only applies when the server starts.`);
   const added = await api(server, "POST", "/api/projects/add", { path: r.root, ...(a.tasks ? { dir: a.tasks } : {}) });
   if (added.status !== 200) throw new Error(added.json?.error ?? `the server refused the project (${added.status})`);
   const code = await api(server, "POST", "/api/code");
@@ -133,6 +136,14 @@ export function findProject(list: ProjectEntry[], what: string): ProjectEntry {
   throw new Error(`No project "${what}". See \`gitask projects\`.`);
 }
 
+/** A running server of any version (a registry edit must never stop one), or undefined. */
+async function reachableServer(): Promise<ServerState | undefined> {
+  const s = readServerState();
+  if (!s || !pidAlive(s.pid)) return undefined;
+  const p = await probe(s);
+  return p && p.pid === s.pid ? s : undefined;
+}
+
 export interface ProjectsDeps {
   version: string;
   store?: ProjectStore;
@@ -146,7 +157,7 @@ export async function projectsCmd(words: string[], d: ProjectsDeps): Promise<voi
   if (words[0] === "remove") {
     if (!words[1] || words.length > 2) throw new Error("usage: gitask projects remove <name|path>");
     const p = findProject(store.list(), words[1]);
-    const live = await liveServer(d.version);
+    const live = await reachableServer();
     if (live) {
       const res = await api(live, "POST", "/api/projects/remove", { id: p.id }); // the server also drops its open handler and tells Home
       if (res.status !== 200 && res.status !== 404) throw new Error(res.json?.error ?? "the server could not remove the project");
@@ -168,4 +179,3 @@ export async function projectsCmd(words: string[], d: ProjectsDeps): Promise<voi
   for (const r of rows) log(r.map((c, i) => (i === 1 || i === 2 ? c.padStart(w[i]) : c.padEnd(w[i]))).join("  ").trimEnd());
 }
 
-export { ProjectError, readServerState, removeServerState };
