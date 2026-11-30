@@ -4,9 +4,9 @@
 - **Repo:** GITASK (packages/ui)
 - **Owner:** SNLRLONG
 - **Tier:** T2 · new screen (auto picker, see `PIPELINE.md`)
-- **Claimed by:** none
+- **Claimed by:** claude (sonnet-5-5), 2026-11-30
 - **Worktree:** `GITASK/GITASK-ui-home/` · **Branch:** `feat/ui-home`
-- **Started / updated:** none / 2026-11-29
+- **Started / updated:** 2026-11-30 / 2026-11-30
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, design mockup (Home artboard), `Docs/architecture/ui.md`
 - **Depends on:** CLI-multi-project-server, Core-project-summary, Ext-ui-project-switcher
