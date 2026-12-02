@@ -4,7 +4,7 @@
 - **Repo:** GITASK (packages/ui)
 - **Owner:** SNLRLONG
 - **Tier:** T1 · one section of the Overview, presentation only (auto picker, see `PIPELINE.md`)
-- **Claimed by:** claude (sonnet-5-5), 2026-12-02
+- **Claimed by:** none
 - **Worktree:** `GITASK/GITASK-ui-overview-lists/` · **Branch:** `feat/ui-overview-lists`
 - **Started / updated:** 2026-12-02 / 2026-12-02
 - **Due:**
@@ -17,10 +17,10 @@
 The four lists under the Overview charts (Overdue, Not updated, Claimed, Recently updated) are hard to read: uneven heights (Claimed shows 25+ rows), cramped rows, no hierarchy. Make them uniform cards: header with a count, a few rows by default, clear row separation, "Show all" for the rest.
 
 ## Gates
-- [ ] G1 scope  - [ ] G2 static  - [ ] G3 tests (existing)  - [ ] G4 run it (browser)
-- [ ] G8 PR message  - [ ] G11 changelog
+- [x] G1 scope  - [x] G2 static  - [x] G3 tests (existing)  - [x] G4 run it (browser)
+- [x] G8 PR message  - [x] G11 changelog
 
 ## Done when
-- [ ] Lists are scannable and the same height in a row
-- [ ] Root `CHANGELOG.md` entry added
-- [ ] Worktree and branch removed after merge
+- [x] Lists are scannable and the same height in a row
+- [x] Root `CHANGELOG.md` entry added
+- [x] Worktree and branch removed after merge
