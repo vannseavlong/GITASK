@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ops] docs: Ops-web-landing-open
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ops-web-landing-open.md
+- Branch/PR: `docs/landing-open`
+- What changed: The landing page shows the new window and Home: "What's new" is now 0.8.0 (own window, Home, My tasks and search, readable detail) with a link to the docs, `gitask open` and `gitask projects` in the CLI list, Sprint and Home in Views, and `gitask open` in the command demo.
+
 ## 2026-12-02 · [Ext] fix: Ext-ui-review-fixes
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ext-ui-review-fixes.md

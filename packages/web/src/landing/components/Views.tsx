@@ -21,7 +21,7 @@ export default function Views() {
         <SectionHeading
           eyebrow="Views"
           title="Every way to see your work"
-          text="Board, task detail, list, timeline and overview ship in the VS Code extension today."
+          text="Board, task detail, list, timeline, overview and sprint run in VS Code, in a browser and in their own window."
         />
         <div className="views-grid">
           {views.map((view) => (

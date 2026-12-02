@@ -7,6 +7,7 @@ export const links = {
   openVsx: "https://open-vsx.org/extension/vannseavlong/gitask-vscode",
   npm: "https://www.npmjs.com/package/gitask-cli",
   docs: "/docs/intro",
+  openDocs: "/docs/open-and-home",
   portfolio: "https://vann-seavlong.vercel.app/",
 } as const
 
@@ -38,7 +39,7 @@ export const features = [
   {
     icon: "terminal",
     title: "VS Code and a CLI",
-    text: "The board in your editor, or in a browser with gitask serve. Every action also works from the terminal.",
+    text: "The board in your editor, in its own window with gitask open, or in a browser with gitask serve. Every action also works from the terminal.",
   },
 ] as const
 
@@ -78,9 +79,24 @@ export const views = [
     image: "overview",
     alt: "The Overview view: task counts, charts by status and tier, an activity heatmap and stale tasks.",
   },
+  {
+    title: "Sprint",
+    status: "Live",
+    text: "Plan a sprint from the backlog and follow it.",
+    image: "sprint",
+    alt: "The Sprint tab: four tiles for tasks, done, points planned and days left, with the backlog and the sprint side by side.",
+  },
+  {
+    title: "Home",
+    status: "Live",
+    text: "Every project, your tasks and a search across all of them.",
+    image: "home",
+    alt: "The GITASK Home page: a sidebar with every project, search across projects, totals and a card for each project.",
+  },
 ] as const
 
 export const commands = [
+  "gitask open",
   "gitask board",
   "gitask assign Web-login-page sam-lee",
   "gitask subtask add Web-login-page \"Build login API\" --assign sam-lee",
@@ -91,40 +107,42 @@ export const commands = [
 export const extensionId = "vannseavlong.gitask-vscode"
 
 export const whatsNew = {
-  version: "0.6.1",
+  version: "0.8.0",
   items: [
     {
-      icon: "fields",
-      title: "Your own fields",
-      text: "Add a pick-list such as Platform (Admin Portal, App, Landing Page) in Tasks/gitask.json and set it on any task.",
+      icon: "window",
+      title: "Its own window",
+      text: "Run gitask open for the board in an app-style window, outside VS Code. VS Code has GITASK: Open in New Window.",
     },
     {
-      icon: "filter",
-      title: "Filter by them",
-      text: "One filter button per field in every view. A task matches through itself or any of its sub-tasks.",
+      icon: "home",
+      title: "One Home for all projects",
+      text: "A card per project with its open and late tasks, and a sidebar to switch between them. Give each a cover colour or banner.",
     },
     {
-      icon: "subtask",
-      title: "On every sub-task",
-      text: "Tag a sub-task with #platform:app, or pick the value in the task detail. Badges show on cards and rows.",
+      icon: "search",
+      title: "My tasks and search",
+      text: "See what is assigned to you across projects, and search every project with Cmd+K or Ctrl+K.",
     },
     {
-      icon: "cli",
-      title: "In the CLI too",
-      text: "gitask fields, field set and --field on board, report and subtask add, with the allowed values listed on a mistake.",
+      icon: "detail",
+      title: "A readable task detail",
+      text: "Change the status from the header, and long notes fold away. The Overview and Sprint tabs got a cleaner layout.",
     },
   ],
 } as const
 
 export const cliCommands = [
+  { command: "gitask open", text: "The board in its own window, with a Home page for all your projects.", isNew: true },
+  { command: "gitask projects", text: "List your projects with open and late counts, or forget one.", isNew: true },
   { command: "gitask init", text: "Create a Tasks/ folder with the six status folders." },
-  { command: "gitask people", text: "List contributors; add --json for scripts.", isNew: true },
-  { command: "gitask assign <task> <person>", text: "Set or clear a task owner.", isNew: true },
-  { command: "gitask subtask add|assign|list", text: "Manage a task's checkboxes.", isNew: true },
-  { command: "gitask report --format md", text: "Done report by person, to stdout or a file.", isNew: true },
-  { command: "gitask fields | field set", text: "List your custom fields, such as Platform, and set them on a task.", isNew: true },
-  { command: "gitask serve", text: "The board in your browser, local and token-protected.", isNew: true },
-  { command: "gitask github plan | sync", text: "Dry-run, then sync tasks to GitHub Issues.", isNew: true },
+  { command: "gitask people", text: "List contributors; add --json for scripts." },
+  { command: "gitask assign <task> <person>", text: "Set or clear a task owner." },
+  { command: "gitask subtask add|assign|list", text: "Manage a task's checkboxes." },
+  { command: "gitask report --format md", text: "Done report by person, to stdout or a file." },
+  { command: "gitask fields | field set", text: "List your custom fields, such as Platform, and set them on a task." },
+  { command: "gitask serve", text: "The board in your browser, local and token-protected." },
+  { command: "gitask github plan | sync", text: "Dry-run, then sync tasks to GitHub Issues." },
   { command: "gitask board | move | new | changelog", text: "The core commands from earlier releases." },
 ] as const
 

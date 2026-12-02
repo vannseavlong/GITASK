@@ -1,12 +1,12 @@
-import { Download, Filter, ListChecks, Tags, Terminal } from "lucide-react"
+import { AppWindow, Download, LayoutDashboard, ListChecks, Search } from "lucide-react"
 import { cliCommands, links, whatsNew } from "../content"
 import { CopyButton, SectionHeading } from "./Shared"
 
 const icons = {
-  fields: Tags,
-  filter: Filter,
-  subtask: ListChecks,
-  cli: Terminal,
+  window: AppWindow,
+  home: LayoutDashboard,
+  search: Search,
+  detail: ListChecks,
 }
 
 export default function WhatsNew() {
@@ -15,8 +15,8 @@ export default function WhatsNew() {
       <div className="container">
         <SectionHeading
           eyebrow={`New in ${whatsNew.version}`}
-          title="Make the board fit your team."
-          text="Define your own fields, such as Platform, and filter the board, the list and the CLI by them."
+          title="Open GITASK in its own window."
+          text="Run gitask open to get the board in a window of its own, with every project on one Home page."
         />
         <div className="new-grid">
           {whatsNew.items.map((item) => {
@@ -32,6 +32,11 @@ export default function WhatsNew() {
             )
           })}
         </div>
+        <p className="new-foot">
+          <a className="text-link" href={links.openDocs}>
+            How to open a project in its own window →
+          </a>
+        </p>
         <div className="cli-table">
           <div className="cli-table-head">
             <h3>CLI commands</h3>
