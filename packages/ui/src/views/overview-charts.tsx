@@ -45,11 +45,14 @@ function ChartCard({ title, caption, children }: { title: string; caption?: stri
 /** The chart's numbers as a table for screen readers; the picture is `role="img"` with a one-line summary. */
 function DataTable({ caption, head, rows }: { caption: string; head: [string, string]; rows: [string, number][] }) {
   return (
-    <table className="sr-only">
-      <caption>{caption}</caption>
-      <thead><tr><th scope="col">{head[0]}</th><th scope="col">{head[1]}</th></tr></thead>
-      <tbody>{rows.map(([a, b]) => <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody>
-    </table>
+    // A table ignores `sr-only`'s 1px size and its width counted as page overflow, so the clip is on a wrapper.
+    <div className="sr-only">
+      <table>
+        <caption>{caption}</caption>
+        <thead><tr><th scope="col">{head[0]}</th><th scope="col">{head[1]}</th></tr></thead>
+        <tbody>{rows.map(([a, b]) => <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody>
+      </table>
+    </div>
   );
 }
 
