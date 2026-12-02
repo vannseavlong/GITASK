@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ext] feat: Ext-ui-activity-stats
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-activity-stats.md
+- Branch/PR: `feat/ui-activity-stats`
+- What changed: The Overview Activity card shows changes, active days, current and longest streak and the busiest day beside the grid.
+
 ## 2026-12-02 · [Ext] feat: Ext-ui-layout-polish
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ext-ui-layout-polish.md

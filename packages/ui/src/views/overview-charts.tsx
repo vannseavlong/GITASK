@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { Heatmap, PersonCount, WeekCount } from "@host-src/views/charts-logic.ts";
+import { activityStats, type Heatmap, type PersonCount, type WeekCount } from "@host-src/views/charts-logic.ts";
 
 /** Fixed categorical slots: a series keeps its colour whatever the filters hide. Values live in index.css. */
 export const slot = (i: number): string => `var(--chart-${(i % 8) + 1})`;
@@ -207,6 +207,28 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
 }
 
 /** GitHub-style contribution grid: weeks are columns, weekdays rows (Mon, Wed, Fri labelled). */
+function Stat({ value, label, span }: { value: React.ReactNode; label: string; span?: boolean }) {
+  return (
+    <div className={span ? "col-span-2" : undefined}>
+      <div className="text-2xl font-semibold tabular-nums leading-none">{value}</div>
+      <div className="mt-1 text-xs opacity-75">{label}</div>
+    </div>
+  );
+}
+
+/** The numbers beside the grid: changes, active days, streaks and the busiest day. Day counts keep their unit for a screen reader. */
+function ActivityNumbers({ stats: s }: { stats: ReturnType<typeof activityStats> }) {
+  return (
+    <div role="group" aria-label="Activity numbers" className="grid min-w-56 flex-1 grid-cols-2 gap-x-8 gap-y-4 self-stretch lg:border-l lg:border-border lg:pl-8">
+      <Stat value={s.total} label={s.total === 1 ? "change" : "changes"} />
+      <Stat value={s.activeDays} label={s.activeDays === 1 ? "active day" : "active days"} />
+      <Stat value={s.currentStreak} label="day streak now" />
+      <Stat value={s.longestStreak} label="longest streak (days)" />
+      {s.busiest && <Stat span value={<>{s.busiest.count} <span className="text-sm font-normal opacity-75">on {prettyDate(s.busiest.date)}</span></>} label="busiest day" />}
+    </div>
+  );
+}
+
 export function ActivityHeatmap({ heat }: { heat: Heatmap | null }) {
   const tip = useTip();
   const cols = heat?.weeks.length ?? 0;
@@ -223,7 +245,8 @@ export function ActivityHeatmap({ heat }: { heat: Heatmap | null }) {
       {!heat || heat.total === 0 ? (
         <div className="py-3 text-xs opacity-70">No task changes in git history for the last 12 months.</div>
       ) : (
-        <div ref={box} className="w-full">
+        <div ref={box} className="flex w-full flex-wrap items-start gap-x-8 gap-y-4">
+          <div className="w-fit max-w-full">
         <div ref={tip.ref} className="relative overflow-x-auto">
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-none" role="img" aria-label={summary}>
             {heat.months.filter((m, i, all) => LEFT + m.col * (CELL + GAP) + MONTH_W <= W && (i === 0 || (m.col - all[i - 1].col) * (CELL + GAP) >= MONTH_W)).map((m) => (
@@ -242,13 +265,15 @@ export function ActivityHeatmap({ heat }: { heat: Heatmap | null }) {
           </svg>
           {tip.node}
         </div>
-        </div>
-      )}
       <div className="mt-2 flex items-center justify-end gap-1 text-[11px] opacity-80" aria-hidden="true">
         <span>Less</span>
         {[0, 1, 2, 3, 4].map((l) => <span key={l} className="size-[11px] rounded-[2px]" style={{ background: `var(--heat-${l})` }} />)}
         <span>More</span>
       </div>
+          </div>
+          <ActivityNumbers stats={activityStats(heat)} />
+        </div>
+      )}
       <DataTable
         caption={summary} head={["Date", "Changes"]}
         rows={(heat?.weeks.flat().filter((c): c is NonNullable<typeof c> => !!c && c.count > 0) ?? []).map((c) => [c.date, c.count])}
