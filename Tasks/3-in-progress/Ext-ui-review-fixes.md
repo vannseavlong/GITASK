@@ -16,10 +16,11 @@
 Fix the nine findings of the code review of `integration/open-window`: blank Sprint tile, header bullets hidden when the header does not show them, owner from the first project only, continuation lines in the body preamble, stale moved marker, misplaced JSDoc, stale Home doc, My tasks heading and shortcut, `#` in headings.
 
 ## Gates
-- [ ] G1 scope  - [ ] G2 static  - [ ] G3 tests  - [ ] G4 run it  - [ ] G7 docs sync  - [ ] G8 PR message  - [ ] G11 changelog
+- [x] G1 scope  - [x] G2 static  - [x] G3 tests  - [x] G4 run it  - [x] G7 docs sync  - [x] G8 PR message  - [x] G11 changelog
+- Skipped G5: the findings came from the review of this branch; a second pass on the fixes is the PR review.
 
 ## Done when
-- [ ] Each finding fixed, with a test where it is pure logic
-- [ ] Typecheck and tests pass from a clean install
-- [ ] Root `CHANGELOG.md` entry added
+- [x] Each finding fixed, with a test where it is pure logic
+- [x] Typecheck and tests pass from a clean install
+- [x] Root `CHANGELOG.md` entry added
 - [ ] Worktree and branch removed after merge
