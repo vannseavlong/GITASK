@@ -1,6 +1,6 @@
 ---
 title: Use GITASK from install to a finished task
-description: A step-by-step guide to GITASK in VS Code: set up a Tasks folder, create and move cards, assign people, add sub-tasks, export a report and use coding agents.
+description: A step-by-step guide to GITASK in VS Code. Set up a Tasks folder, create and move cards, assign people, add sub-tasks, export a report and use coding agents.
 slug: /getting-started
 ---
 
