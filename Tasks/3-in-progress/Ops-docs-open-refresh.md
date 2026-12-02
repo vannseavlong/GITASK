@@ -16,13 +16,13 @@
 Make the website tell people the feature exists and how to use it: link `gitask open` from the CLI reference, intro, getting started and FAQ; update the open-and-home page for the app shell, search, My tasks and detail status change; retake the Overview, Detail and Sprint screenshots and add Home shots; run the SEO checklist.
 
 ## Gates
-- [ ] G1 scope  - [ ] G7 docs sync  - [ ] G8 PR message  - [ ] G11 changelog
+- [x] G1 scope  - [x] G7 docs sync  - [x] G8 PR message  - [x] G11 changelog
 - Skipped G2 to G6: docs and images only.
 
 ## Done when
-- [ ] Every command shown was run against the built CLI
-- [ ] Screenshots come from the real UI (light and dark), with alt text
-- [ ] Docusaurus build has no broken links
-- [ ] `seo-checklist` passes for the changed pages
-- [ ] Root `CHANGELOG.md` entry added
+- [x] Every command shown was run against the built CLI
+- [x] Screenshots come from the real UI (light and dark), with alt text
+- [x] Docusaurus build has no broken links
+- [x] `seo-checklist` passes for the changed pages
+- [x] Root `CHANGELOG.md` entry added
 - [ ] Worktree and branch removed after merge
