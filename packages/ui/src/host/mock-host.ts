@@ -1,4 +1,5 @@
 import type { BoardData, Host, UiState } from "./types.ts";
+import { createMockMulti } from "./mock-multi.ts";
 
 function task(col: string, id: string, title: string, extra: Record<string, unknown> = {}) {
   return {
@@ -237,12 +238,25 @@ export function createMockHost(): Host {
         emit();
         for (const cb of msgSubs) cb({ type: "projectSaved", ok: true });
       }
+      if (m.type === "setCover") {
+        const p = board.project ?? { layout: { align: "left" as const, size: "md" as const, logoPosition: "left" as const } };
+        const c = m.cover;
+        if (c === null) p.cover = undefined;
+        else if (c.type === "color") p.cover = { type: "color", value: c.value };
+        else if ("data" in c) p.cover = { type: "image", path: `cover-${c.name}`, position: c.position ?? "center", mime: "image/png", version: String(Date.now()) };
+        else if (p.cover?.type === "image") p.cover = { ...p.cover, position: c.position };
+        board.project = p.title || p.subtitle || p.logo || p.cover ? p : undefined;
+        emit();
+        for (const cb of msgSubs) cb({ type: "coverSaved", ok: true });
+      }
       if (m.type === "setColumnColor") { const c = board.columns.find((x) => x.id === m.column); if (c) { c.color = m.color ?? undefined; emit(); } }
     },
     onBoard(cb) { subs.add(cb); return () => void subs.delete(cb); },
     onMessage(cb) { msgSubs.add(cb); return () => void msgSubs.delete(cb); },
     logoSrc: (l) => Promise.resolve(logos.get(l.path) ?? MOCK_LOGO),
+    coverSrc: () => Promise.resolve(MOCK_LOGO),
     loadState: () => state,
     saveState: (s) => { state = s; },
+    ...(typeof location !== "undefined" && new URLSearchParams(location.search).get("multi") === "1" ? { multi: createMockMulti(location.search) } : {}),
   };
 }

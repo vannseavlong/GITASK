@@ -9,6 +9,8 @@ import { ViewTabs } from "./view-tabs.tsx";
 import { resolveOrder, sameOrder } from "@/lib/view-order.ts";
 import { FilterBar } from "./filter-bar.tsx";
 import { ProjectHeader } from "./project-header.tsx";
+import { MultiShell } from "./multi-shell.tsx";
+import { HomePage } from "@/home/home-page.tsx";
 import { StatusBar } from "./status-bar.tsx";
 import { SprintStrip } from "./sprint-strip.tsx";
 import { CompleteSprintDialog } from "@/components/complete-sprint-dialog.tsx";
@@ -24,9 +26,33 @@ import { DetailPanel } from "@/detail/detail-panel.tsx";
 const DEFAULT_ORDER = VIEWS.map((v) => v.id);
 
 export function App({ host, initialView }: { host: Host; initialView: string }) {
+  // Home is its own page in multi-project mode; a board is never loaded for it.
+  if (host.multi?.view === "home") {
+    return (
+      <TooltipProvider>
+        <MultiShell multi={host.multi}>
+          <HomePage multi={host.multi} />
+        </MultiShell>
+      </TooltipProvider>
+    );
+  }
+  const board = <BoardApp host={host} initialView={initialView} />;
+  return host.multi ? <MultiShell multi={host.multi}>{board}</MultiShell> : board;
+}
+
+function BoardApp({ host, initialView }: { host: Host; initialView: string }) {
   const [raw, setRaw] = React.useState<BoardData | null>(null);
   const [error, setError] = React.useState("");
-  const [pendingOpen, setPendingOpen] = React.useState<string | null>(null); // a just-created task, opened once the board has it
+  // A just-created task, or the task Home's "My tasks" / search asked for, opened once the board has it.
+  const [pendingOpen, setPendingOpen] = React.useState<string | null>(host.multi?.taskToOpen ?? null);
+  React.useEffect(() => {
+    // The one-shot hints (`task`, `customize`) are used now; a reload must not repeat them.
+    if (host.multi?.projectId && (host.multi.taskToOpen || host.multi.customize)) {
+      const q = new URLSearchParams(location.search);
+      q.delete("task"); q.delete("customize");
+      history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`); // other parameters (project, the mock's multi=1) stay
+    }
+  }, [host]);
   const [ui, setUi] = React.useState<UiState>(() => host.loadState());
   // The Sprint tab exists only with sprints on; a saved or default view that is not there falls back.
   const sprintsOn = !!raw?.sprints;
@@ -76,8 +102,8 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
 
   return (
     <TooltipProvider>
-      <div className="flex h-full flex-col">
-        <ProjectHeader project={raw?.project} host={host} />
+      <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto">
+        <ProjectHeader project={raw?.project} host={host} autoOpen={!!raw && !!host.multi?.customize} />
         <Tabs
           value={view}
           onValueChange={(id) => { update({ view: id }); host.send({ type: "view", id }); }}

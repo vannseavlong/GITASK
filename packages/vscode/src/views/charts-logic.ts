@@ -156,3 +156,26 @@ export function heatmap(activity: readonly { date: string; count: number }[] | n
   if (months.length > 1 && months[1].col - months[0].col < 2) months.shift();
   return { weeks, months, total, max, from: dayString(first), to: today };
 }
+
+export interface ActivityStats {
+  total: number;
+  /** Days with at least one change. */
+  activeDays: number;
+  /** Consecutive days with a change, ending today (or yesterday: today may not have a change yet). */
+  currentStreak: number;
+  longestStreak: number;
+  busiest: { date: string; count: number } | null;
+}
+
+/** Summary numbers for the Activity card, from the same heatmap. */
+export function activityStats(heat: Heatmap | null): ActivityStats {
+  const days = (heat?.weeks.flat() ?? []).filter((c): c is HeatCell => !!c); // oldest first
+  let activeDays = 0, longest = 0, run = 0, busiest: ActivityStats["busiest"] = null;
+  for (const c of days) {
+    if (c.count > 0) { activeDays++; run++; if (run > longest) longest = run; if (!busiest || c.count > busiest.count) busiest = { date: c.date, count: c.count }; } else run = 0;
+  }
+  let current = 0, i = days.length - 1;
+  if (i >= 0 && days[i].count === 0) i--; // today is still open
+  for (; i >= 0 && days[i].count > 0; i--) current++;
+  return { total: heat?.total ?? 0, activeDays, currentStreak: current, longestStreak: longest, busiest };
+}

@@ -2,12 +2,13 @@ import * as React from "react";
 import { computeOverview, type Item } from "@host-src/views/overview-logic.ts";
 import type { OverviewBoard } from "@host-src/views/overview-logic.ts";
 import { Button } from "@/components/ui/button";
+import { StatTile } from "@/components/stat-tile.tsx";
 import { cn } from "@/lib/utils";
 import { completedPerWeek, heatmap, tasksPerPerson, type ChartBoard } from "@host-src/views/charts-logic.ts";
 import { ActivityHeatmap, Donut, PersonBars, WeekBars, slot } from "./overview-charts.tsx";
 import type { ViewProps } from "./registry.tsx";
 
-const LIMIT = 25;
+const LIMIT = 6; // rows per list before "Show all"
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const pad = (n: number) => (n < 10 ? "0" : "") + n;
 function localToday(): string {
@@ -15,45 +16,43 @@ function localToday(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function Tile({ n, label, warn }: { n: number; label: string; warn?: boolean }) {
-  return (
-    <div className={cn("min-w-32 rounded-md border border-border bg-sidebar px-3.5 py-2.5", warn && n > 0 && "border-destructive")}>
-      <div className="text-2xl font-semibold">{n}</div>
-      <div className="text-xs opacity-80">{label}</div>
-    </div>
-  );
-}
+const Tile = ({ n, label, warn }: { n: number; label: string; warn?: boolean }) => <StatTile value={n} label={label} warn={warn && n > 0} />;
 
-function ItemList({ id, title, items, none, detail, all, onToggleAll, openTask }: {
+function ItemList({ id, title, items, none, detail, all, onToggleAll, openTask, warn }: {
   id: string; title: string; items: Item[]; none: string; detail: (i: Item) => string;
-  all: boolean; onToggleAll: () => void; openTask: (p: string) => void;
+  all: boolean; onToggleAll: () => void; openTask: (p: string) => void; warn?: boolean;
 }) {
   const shown = all ? items : items.slice(0, LIMIT);
   return (
-    <section className="min-w-0 rounded-md border border-border bg-sidebar p-2.5" aria-label={title}>
-      <h3 className="mb-2 text-xs uppercase opacity-85">{title} ({items.length})</h3>
+    <section className="flex min-w-0 flex-col rounded-lg border border-border bg-sidebar" aria-label={`${title} (${items.length})`}>
+      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <span aria-hidden className={cn("rounded-full bg-secondary px-2 text-xs font-medium tabular-nums", warn && items.length > 0 && "bg-destructive/15 text-destructive")}>{items.length}</span>
+      </header>
       {items.length === 0 ? (
-        <div className="py-1 text-xs opacity-70">{none}</div>
+        <p className="px-4 py-4 text-sm opacity-70">{none}</p>
       ) : (
-        <ul className="m-0 list-none p-0">
+        <ul className={cn("m-0 list-none divide-y divide-border p-0", all && "max-h-96 overflow-y-auto")}>
           {shown.map((it) => (
             <li key={`${id}-${it.path}`}>
               <button
                 type="button"
-                className="block w-full rounded-sm px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+                className="block w-full px-4 py-2.5 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => openTask(it.path)}
               >
-                <span className="block break-words">{it.title}</span>
-                <span className="block text-[11px] opacity-75">{detail(it)}</span>
+                <span className="block truncate text-sm font-medium" title={it.title}>{it.title}</span>
+                <span className="mt-0.5 block truncate text-xs opacity-70" title={detail(it)}>{detail(it)}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
       {items.length > LIMIT && (
-        <Button variant="secondary" size="sm" className="mt-1.5" onClick={onToggleAll}>
-          {all ? "Show fewer" : `Show all ${items.length}`}
-        </Button>
+        <div className="mt-auto border-t border-border p-2">
+          <Button variant="ghost" size="sm" className="w-full" onClick={onToggleAll}>
+            {all ? "Show fewer" : `Show all ${items.length}`}
+          </Button>
+        </div>
       )}
     </section>
   );
@@ -83,7 +82,7 @@ export function OverviewView({ board, full, ui, update, openTask }: ViewProps) {
   ];
   return (
     <div className="space-y-4 p-3">
-      <div className="flex flex-wrap gap-2.5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile n={o.total} label="tasks" />
         <Tile n={o.overdue.length} label="overdue" warn />
         <Tile n={o.stale.length} label={`not updated for ${o.staleDays}+ days`} warn />
@@ -102,12 +101,14 @@ export function OverviewView({ board, full, ui, update, openTask }: ViewProps) {
           slices={o.byTier.map((r) => ({ key: r.key, label: r.key === "none" ? "no tier" : r.key, count: r.count, color: r.key === "none" ? "var(--chart-muted)" : slot(/^T(\d+)$/.test(r.key) ? Number(r.key.slice(1)) : 7) }))}
         />
         <PersonBars title="Tasks per person" rows={charts.people} empty="No owners or assignees." />
-        <WeekBars title="Completed per week" weeks={charts.weeks} empty="No tasks completed in the last 12 weeks." />
       </div>
-      <ActivityHeatmap heat={charts.heat} />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-0 flex-1 basis-[34rem]"><ActivityHeatmap heat={charts.heat} /></div>
+        <div className="w-full shrink-0 lg:w-[22rem]"><WeekBars title="Completed per week" weeks={charts.weeks} empty="No tasks completed in the last 12 weeks." /></div>
+      </div>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-stretch gap-4">
         {lists.map((l) => (
-          <ItemList key={l.id} {...l} all={!!allMap[l.id]} onToggleAll={() => toggle(l.id)} openTask={openTask} />
+          <ItemList key={l.id} {...l} warn={l.id === "overdue" || l.id === "stale"} all={!!allMap[l.id]} onToggleAll={() => toggle(l.id)} openTask={openTask} />
         ))}
       </div>
       {o.undated > 0 && <div className="text-xs opacity-70">{plural(o.undated, "open task")} without an updated date are not counted as stale.</div>}

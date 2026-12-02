@@ -41,3 +41,15 @@ VS Code, and VSCodium, Cursor and Windsurf through Open VSX. Everything else can
 ## Can coding agents use it?
 
 Yes. They only read and move files. See [using GITASK with coding agents](./getting-started.md#using-gitask-with-coding-agents).
+
+## Can I see all my projects in one place?
+
+Yes. Run `gitask open` in each repository once, then `gitask open --home`. The Home page lists every project with its open and late tasks, and **My tasks** lists what is assigned to you across all of them. See [open and Home](./open-and-home.md).
+
+## Can the board run outside VS Code, in its own window?
+
+Yes: `gitask open`, or **GITASK: Open in New Window** in VS Code. It needs Node 20 or newer and Chrome, Edge, Brave or Chromium for the app-style window; without one it opens your default browser. See [open and Home](./open-and-home.md).
+
+## Does `gitask open` leave a server running?
+
+One small server runs for all your projects, on your own machine only, and every request needs a token. It exits by itself after 30 minutes with no window open. See [is it safe](./open-and-home.md#is-it-safe).

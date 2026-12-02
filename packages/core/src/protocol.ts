@@ -4,7 +4,7 @@
 import type { DeleteImpact } from "./delete.ts";
 import type { SprintClosePlan } from "./sprint-ops.ts";
 import { validateStatusName } from "./status-name.ts";
-import { validateProjectFields, type ProjectFields } from "./project-rules.ts";
+import { validateCoverMessage, validateProjectFields, type CoverInput, type ProjectFields } from "./project-rules.ts";
 import { isFieldKey, isFieldValueId } from "./field-rules.ts";
 import { SPRINT_ID } from "./parse.ts";
 import { cleanText } from "./project-rules.ts";
@@ -38,6 +38,8 @@ export type WebviewMessage =
   | { type: "setColumnColor"; column: string; color: string | null }
   /** Change the project header (title, subtitle, layout) and/or the logo. `logo` is `null` to remove it or an upload `{ name, data }` (base64, at most 1 MiB) that the host stores under a generated name. */
   | ({ type: "setProject" } & ProjectFields)
+  /** Set (`{type:"color"}` or an image upload), reposition (`{type:"image", position}`) or remove (`null`) the project cover. The host answers `coverSaved`. */
+  | { type: "setCover"; cover: CoverInput | null }
   /** Ask what deleting this task would cost (for a confirm dialog). The host answers with `deleteImpact`. */
   | { type: "deleteImpact"; path: string }
   /** `confirmed: true` is set only by a UI that has shown the confirm dialog; `gitask serve` and the VS Code extension refuse a delete without it. */
@@ -96,6 +98,8 @@ export type HostMessage =
   | { type: "logo"; src?: string }
   /** Answer to `setProject`: `ok` when saved, else `error` says why. Nothing was written on failure. */
   | { type: "projectSaved"; ok: boolean; error?: string }
+  /** Answer to `setCover`, same contract as `projectSaved`. */
+  | { type: "coverSaved"; ok: boolean; error?: string }
   /** Answer to `addColumn`: `ok` with the new folder id, else `error` says why. Nothing was created on failure. */
   | { type: "columnAdded"; ok: boolean; column?: string; error?: string }
   | { type: "taskBody"; path: string; text?: string; error?: string }
@@ -525,6 +529,10 @@ export function validateMessage(raw: unknown, ctx: ValidationContext): Validatio
       const r = validateProjectFields(raw);
       return r.ok ? { ok: true, message: { type: "setProject", ...r.fields } } : fail(r.reason);
     }
+    case "setCover": {
+      const r = validateCoverMessage(raw);
+      return r.ok ? { ok: true, message: { type: "setCover", cover: r.cover } } : fail(r.reason);
+    }
     case "view": {
       if (typeof raw.id !== "string" || !ctx.views.includes(raw.id)) return fail("unknown view");
       return { ok: true, message: { type: "view", id: raw.id } };
@@ -600,5 +608,6 @@ export function taskCreatedMessage(path: string, tasksDir: string): Extract<Host
   return abs ? { type: "taskCreated", path: abs } : null;
 }
 
-export type { LogoUpload, ProjectFields } from "./project-rules.ts";
+export type { LogoUpload, ProjectFields, CoverInput, CoverPosition, StoredCover } from "./project-rules.ts";
+export { MAX_COVER_BYTES, COVER_BODY_BYTES, COVER_TYPES, COVER_POSITIONS } from "./project-rules.ts";
 export { MAX_LOGO_BYTES, MAX_LOGO_BASE64, LOGO_BODY_BYTES, LOGO_TYPES, MAX_TITLE, MAX_SUBTITLE, PROJECT_LAYOUT_DEFAULTS } from "./project-rules.ts";

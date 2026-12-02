@@ -2,6 +2,108 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ext] fix: Ext-ui-review-fixes
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-review-fixes.md
+- Branch/PR: `fix/ui-review-fixes`
+- What changed: Code review fixes: the Sprint tile never shows a blank value; the task detail drops a body bullet only when the header shows it, keeps indented lines under a bullet, and keeps a trailing `#` in a heading; a refused status move no longer leaves a stale marker; Home names an owner only when all projects share one git user; the My tasks page has one heading and the search shortcut; the heatmap comment and the Home architecture note are corrected.
+
+## 2026-12-02 · [Ops] docs: Ops-docs-open-refresh
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ops-docs-open-refresh.md
+- Branch/PR: `docs/open-refresh`
+- What changed: `gitask open` and `gitask projects` are in the CLI reference, intro, getting started and FAQ; the open-and-home page covers the sidebar, search, My tasks and detail status; views covers the new Overview, detail and Sprint; new Home, My tasks, Overview, detail and Sprint screenshots (light and dark); page titles and descriptions fit the SEO limits.
+
+## 2026-12-02 · [Ext] feat: Ext-ui-sprint-style
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-sprint-style.md
+- Branch/PR: `feat/ui-sprint-style`
+- What changed: The Sprint tab uses the Overview style: four stat tiles (tasks, done, points planned, days left), card panes with count pills and divided rows, and a roomier sprint strip.
+
+## 2026-12-02 · [Ext] feat: Ext-ui-detail-readability
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-detail-readability.md
+- Branch/PR: `feat/ui-detail-readability`
+- What changed: The task detail drops the body bullets the header repeats, folds Details, Gates and Done when (with a done count), splits inline gates into rows, reads in a narrower column, and the status can be changed from the header.
+
+## 2026-12-02 · [Ext] feat: Ext-ui-overview-lists
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-overview-lists.md
+- Branch/PR: `feat/ui-overview-lists`
+- What changed: The Overview lists (Overdue, Not updated, Claimed, Recently updated) are equal-height cards with a count, six rows by default, separated rows and Show all.
+
+## 2026-12-02 · [Ext] feat: Ext-ui-activity-stats
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-activity-stats.md
+- Branch/PR: `feat/ui-activity-stats`
+- What changed: The Overview Activity card shows changes, active days, current and longest streak and the busiest day beside the grid.
+
+## 2026-12-02 · [Ext] feat: Ext-ui-layout-polish
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-layout-polish.md
+- Branch/PR: `feat/ui-layout-polish`
+- What changed: Bigger Overview KPI tiles; Completed per week beside a smaller, GitHub-sized Activity grid; Home search under the greeting with Cmd+K / Ctrl+K; My tasks is a page of its own.
+
+## 2026-12-02 · [Ext] feat: Ext-ui-app-shell
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-app-shell.md
+- Branch/PR: `feat/ui-app-shell`
+- What changed: In `gitask open`, one collapsible sidebar (logo, Home, My tasks, projects, owner) stays on Home and every board; Home's identity picker uses the Select component; Home data carries `me`.
+
+## 2026-11-30 · [Ops] feat: Ops-docs-open
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ops-docs-open.md
+- Branch/PR: `docs/open-window`
+- What changed: Docs for gitask open, Home, the project switcher and covers; README and serve/config/ui architecture notes.
+
+## 2026-11-30 · [Ext] feat: Ext-vscode-open-window
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-vscode-open-window.md
+- Branch/PR: `feat/vscode-open-window`
+- What changed: Command "GITASK: Open in New Window" runs gitask open for the workspace folder, outside the workspace directory.
+
+## 2026-11-30 · [Ext] feat: Ext-ui-cover-picker
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-cover-picker.md
+- Branch/PR: `feat/ui-cover-picker`
+- What changed: Pick a colour or banner image as a project cover in the project dialog.
+
+## 2026-11-30 · [Ext] feat: Ext-ui-home
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-home.md
+- Branch/PR: `feat/ui-home`
+- What changed: Home page with a card per project, My tasks and cross-project search.
+
+## 2026-11-30 · [Ext] feat: Ext-ui-project-switcher
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-project-switcher.md
+- Branch/PR: `feat/ui-project-switcher`
+- What changed: Project switcher and Manage projects dialog in the board bar.
+
+## 2026-11-30 · [CLI] feat: CLI-open-command
+- Owner: SNLRLONG
+- Task: Tasks/5-done/CLI-open-command.md
+- Branch/PR: `feat/open-command`
+- What changed: gitask open and gitask projects: app-style window on one shared server.
+
+## 2026-11-30 · [CLI] feat: CLI-multi-project-server
+- Owner: SNLRLONG
+- Task: Tasks/5-done/CLI-multi-project-server.md
+- Branch/PR: `feat/multi-project-server`
+- What changed: gitask serve --multi: one background server for many projects, with Home, search and one-time sign-in code.
+
+## 2026-11-30 · [Core] feat: Core-project-cover
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Core-project-cover.md
+- Branch/PR: `feat/project-cover`
+- What changed: project.cover (colour or banner image) in Tasks/gitask.json, with safe upload and serving.
+
+## 2026-11-30 · [Core] feat: Core-project-summary
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Core-project-summary.md
+- Branch/PR: `feat/project-summary`
+- What changed: projectSummary: open, late and weekly counts for Home.
+
 ## 2026-11-29 · [Ops] feat: Ops-web-analytics
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ops-web-analytics.md

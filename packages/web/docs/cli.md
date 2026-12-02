@@ -91,6 +91,16 @@ gitask report --format md --from 2026-10-01 --to 2026-10-31 --out october.md
 
 More in [reports](./report.md).
 
+## Open in its own window
+
+| Command | What it does |
+|---|---|
+| `gitask open [dir] [--home] [--no-app] [--browser <path>] [--port <n>] [--dir <Tasks folder>]` | Open the board in its own app-style window. All your projects share one local server |
+| `gitask projects` | List the projects GITASK knows, with open and late counts |
+| `gitask projects remove <name\|path>` | Forget a project. No file is touched |
+
+More in [open GITASK in its own window](./open-and-home.md).
+
 ## Browser board
 
 `gitask serve [--port 4173] [--host 127.0.0.1] [--no-open]` opens the board in your browser. It is local and token-protected. See [serve](./serve.md).

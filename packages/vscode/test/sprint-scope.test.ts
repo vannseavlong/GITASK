@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closeOverrides, filterSprint, resolveScope, sprintDates, sprintProgress } from "../src/sprint-scope.ts";
+import { closeOverrides, dateTile, filterSprint, resolveScope, sprintDates, sprintProgress } from "../src/sprint-scope.ts";
 import type { Sprint, SprintData } from "../../core/src/types.ts";
 
 const sprint = (id: string, state: Sprint["state"], extra: Partial<Sprint> = {}): Sprint => ({ id, name: id, path: `/t/_sprints/${id}.md`, state, ...extra });
@@ -67,4 +67,14 @@ test("sprintDates: days left, today, overdue, and not active", () => {
 test("closeOverrides keeps only what differs from the default", () => {
   assert.deepEqual(closeOverrides({ a: "backlog", b: "next" }, "backlog"), { b: "next" });
   assert.deepEqual(closeOverrides({ a: "next" }, "next"), {});
+});
+
+test("dateTile: never a blank value", () => {
+  const s = (o: object) => ({ id: "S1", name: "S1", state: "active", ...o }) as never;
+  const d = (sp: never, today = "2026-11-24") => dateTile(sp, sprintDates(sp, today));
+  assert.deepEqual(d(s({ start: "2026-11-16", end: "2026-11-29" })), { value: "5 days", label: "left in the sprint" });
+  assert.deepEqual(d(s({ start: "2026-11-16" })), { value: "active", label: "Nov 16 – ?" });
+  assert.deepEqual(d(s({})), { value: "active", label: "no end date" });
+  assert.deepEqual(d(s({ state: "planned", start: "2026-11-16", end: "2026-11-29" })), { value: "planned", label: "Nov 16 – Nov 29" });
+  assert.equal(d(s({ end: "2026-11-20" })).value, "ended 4 days ago");
 });

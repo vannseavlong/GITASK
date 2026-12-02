@@ -22,6 +22,64 @@ export const GENERATED_LOGO_RE = /^logo-([0-9a-f]{12}|[0-9a-f]{16})\.(?:png|jpg|
 /** Largest request body that may carry a logo upload (base64 plus the JSON around it). */
 export const LOGO_BODY_BYTES = MAX_LOGO_BASE64 + 16 * 1024;
 
+// ---- Project cover ----------------------------------------------------------------------------------------------
+/** Covers are raster images only: no SVG (it can carry markup) and no GIF (animated, large). */
+export const COVER_TYPES: Readonly<Record<string, string>> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
+export const MAX_COVER_BYTES = MAX_LOGO_BYTES;
+export const MAX_COVER_BASE64 = MAX_LOGO_BASE64;
+/** Largest request body that may carry a cover upload. */
+export const COVER_BODY_BYTES = LOGO_BODY_BYTES;
+/** Hex characters of the content hash in a generated cover name; `GENERATED_COVER_RE` below must say the same number. */
+export const COVER_HASH_HEX = 16;
+export const COVER_POSITIONS = ["top", "center", "bottom"] as const;
+export type CoverPosition = (typeof COVER_POSITIONS)[number];
+/** A name this code generates (`cover-<16 hex of sha256>.<ext>`). Only such a name may ever be deleted as an orphan. */
+export const GENERATED_COVER_RE = /^cover-([0-9a-f]{16})\.(?:png|jpg|webp)$/;
+
+/** A cover as stored in `gitask.json` (`image.path` is relative to `Tasks/`). */
+export type StoredCover = { type: "color"; value: string } | { type: "image"; path: string; position: CoverPosition };
+
+/**
+ * A cover in a `setCover` message. `image` with `name` and `data` uploads a file; `image` with only `position`
+ * moves the cover that is already set. `color.value` is `#rrggbb`.
+ */
+export type CoverInput =
+  | { type: "color"; value: string }
+  | { type: "image"; name: string; data: string; position?: CoverPosition }
+  | { type: "image"; position: CoverPosition };
+
+const HEX6 = /^#[0-9a-fA-F]{6}$/;
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** Strict check of a `setCover` message body; `cover: null` removes the cover. Returns a clean copy or the reason. */
+export function validateCoverMessage(raw: Record<string, unknown>): { ok: true; cover: CoverInput | null } | { ok: false; reason: string } {
+  for (const k of Object.keys(raw)) if (k !== "type" && k !== "cover") return { ok: false, reason: `unknown field: ${k}` };
+  const c = raw.cover;
+  if (c === null) return { ok: true, cover: null };
+  if (typeof c !== "object" || Array.isArray(c)) return { ok: false, reason: "cover must be null or an object" };
+  const o = c as Record<string, unknown>;
+  const allowed = (keys: string[]) => Object.keys(o).every((k) => keys.includes(k));
+  if (o.type === "color") {
+    if (!allowed(["type", "value"])) return { ok: false, reason: "unknown cover field" };
+    if (typeof o.value !== "string" || !HEX6.test(o.value)) return { ok: false, reason: "cover colour must be #rrggbb" };
+    return { ok: true, cover: { type: "color", value: o.value.toLowerCase() } };
+  }
+  if (o.type !== "image") return { ok: false, reason: "cover type must be color or image" };
+  if (!allowed(["type", "name", "data", "position"])) return { ok: false, reason: "unknown cover field" };
+  let position: CoverPosition | undefined;
+  if (o.position !== undefined) {
+    if (typeof o.position !== "string" || !(COVER_POSITIONS as readonly string[]).includes(o.position)) return { ok: false, reason: `cover position must be one of ${COVER_POSITIONS.join(", ")}` };
+    position = o.position as CoverPosition;
+  }
+  if (o.name === undefined && o.data === undefined) {
+    return position ? { ok: true, cover: { type: "image", position } } : { ok: false, reason: "cover image needs a file or a position" };
+  }
+  if (o.name === undefined || o.data === undefined) return { ok: false, reason: "cover image needs both a name and data" };
+  if (typeof o.name !== "string" || o.name.length > 120 || UNSAFE_TEXT.test(o.name) || /[/\\:]/.test(o.name) || !Object.hasOwn(COVER_TYPES, extOf(o.name))) return { ok: false, reason: "cover must be a png, jpg or webp file" };
+  if (typeof o.data !== "string" || o.data.length === 0 || o.data.length > MAX_COVER_BASE64 || o.data.length % 4 !== 0 || !B64.test(o.data)) return { ok: false, reason: `cover must be at most ${MAX_COVER_BYTES / 1024} KiB` };
+  return { ok: true, cover: { type: "image", name: o.name, data: o.data, ...(position ? { position } : {}) } };
+}
+
 // Control characters, line breaks and bidi controls never belong in a one-line heading (ZWJ stays: emoji need it).
 export const UNSAFE_TEXT = /[\p{Cc}\p{Zl}\p{Zp}؜​‎‏‪-‮⁠⁦-⁩﻿\u{e0000}-\u{e007f}]/u;
 export const UNSAFE_TEXT_ALL = /[\p{Cc}\p{Zl}\p{Zp}؜​‎‏‪-‮⁠⁦-⁩﻿\u{e0000}-\u{e007f}]/gu;
