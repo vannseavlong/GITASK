@@ -1,6 +1,6 @@
 ---
 title: Use GITASK from install to a finished task
-description: A step-by-step guide to GITASK in VS Code. Set up a Tasks folder, create and move cards, assign people, add sub-tasks and export a report, plus how to use it with coding agents.
+description: A step-by-step guide to GITASK in VS Code. Set up a Tasks folder, create and move cards, assign people, add sub-tasks, export a report and use coding agents.
 slug: /getting-started
 ---
 
@@ -49,7 +49,7 @@ From a terminal: `gitask move Web-login-page 3-in-progress` (`in-progress` or `3
 
 ## 4. Pick a view
 
-Open a card to see the task detail. Use the view switcher for Board, List, Timeline and Overview. They all read the same files. The same views run in a browser with `gitask serve`, see [serve](./serve.md).
+Open a card to see the task detail. Use the view switcher for Board, List, Timeline and Overview. They all read the same files. The same views run in a browser with `gitask serve`, see [serve](./serve.md). To keep the board in its own window next to your editor, with every project on one Home page, run `gitask open` (or **GITASK: Open in New Window** in VS Code): [open and Home](./open-and-home.md).
 
 <ThemedImage alt="The GITASK board with assignees and sub-tasks" width="1280" height="800" loading="lazy" sources={{light: useBaseUrl('/img/views/board-light.webp'), dark: useBaseUrl('/img/views/board-dark.webp')}} />
 

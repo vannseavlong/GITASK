@@ -190,6 +190,7 @@ body.vscode-high-contrast [data-slot="input"], body.vscode-high-contrast-light [
 .gitask-md ul, .gitask-md ol { margin: 4px 0; padding-left: 22px; }
 .gitask-md ul { list-style: disc; }
 .gitask-md ol { list-style: decimal; }
+.gitask-md li { margin: 3px 0; }
 .gitask-md li.task-list-item { list-style: none; margin-left: -18px; }
 .gitask-md input[type="checkbox"] { margin: 0 6px 0 0; vertical-align: middle; accent-color: var(--primary); }
 .gitask-md a { color: var(--vscode-textLink-foreground, var(--primary)); text-decoration: underline; }

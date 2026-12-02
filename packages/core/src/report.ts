@@ -101,6 +101,8 @@ export const UNASSIGNED_KEY = "unassigned";
 export const UNASSIGNED_NAME = "Unassigned";
 
 const DONE_COLUMN = /^[56]-(done|deploy)$/;
+/** The one rule for "this status folder means done" (reports and project summaries). */
+export const isDoneColumn = (id: string): boolean => DONE_COLUMN.test(id);
 const DONE_PATH = /(^|\/)(5-done|6-deploy)\//;
 const EMAIL = /[^\s<>@"]+@[^\s<>@"]+\.[^\s<>@"]+/g;
 
@@ -143,7 +145,7 @@ const scrub = (s: string): string => s.replace(/\s*<[^<>]*@[^<>]*>/g, "").replac
 
 const norm = (s: string) => s.trim().replace(/^@/, "").toLowerCase();
 
-function resolver(people: Person[]) {
+export function resolver(people: Person[]) {
   const byKey = new Map<string, Person>();
   for (const p of people) {
     for (const k of [p.id, p.name, p.github]) if (k && !byKey.has(norm(k))) byKey.set(norm(k), p);
@@ -166,7 +168,7 @@ function tierOf(task: Task): string {
   return /\bT[0-3]\b/i.exec(task.tier ?? "")?.[0].toUpperCase() ?? "none";
 }
 
-async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+export async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = [];
   for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
   return out;
@@ -176,7 +178,7 @@ async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R
  * Date of the commit that last moved the file into `5-done/` or `6-deploy/`, or `""`. A move between
  * those two folders is not an entry; a task moved out and back counts from the move back in.
  */
-async function gitDoneDate(task: Task): Promise<string> {
+export async function gitDoneDate(task: Task): Promise<string> {
   const changes = await fileHistory(dirname(task.path), task.path);
   for (const c of changes) {
     if (!DONE_PATH.test(c.to)) continue;

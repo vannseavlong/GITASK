@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { CONFIG_FILE, parseProject, setProject, resolveLogo, type ProjectInput, type ProjectOptions } from "./config.ts";
 import { gitUnstage, repoRoot } from "./git.ts";
 import { isPlainSvg } from "./svg-check.ts";
-import { GENERATED_LOGO_RE, LOGO_HASH_HEX, LOGO_TYPES, MAX_LOGO_BASE64, MAX_LOGO_BYTES, extOf, type LogoUpload, type ProjectFields } from "./project-rules.ts";
+import { COVER_HASH_HEX, COVER_TYPES, GENERATED_COVER_RE, GENERATED_LOGO_RE, LOGO_HASH_HEX, LOGO_TYPES, MAX_COVER_BASE64, MAX_COVER_BYTES, MAX_LOGO_BASE64, MAX_LOGO_BYTES, extOf, type CoverInput, type CoverPosition, type LogoUpload, type ProjectFields, type StoredCover } from "./project-rules.ts";
 
 const SIGS: Record<string, (b: Buffer) => boolean> = {
   png: (b) => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
@@ -41,8 +41,11 @@ export function checkLogoUpload(up: LogoUpload): { bytes: Buffer; ext: string } 
 }
 
 /** Copy the upload into `dir` under a generated name (`logo-<hash>.<ext>`); returns the name and whether the file is new. */
-async function storeLogo(dir: string, bytes: Buffer, ext: string): Promise<{ name: string; created: boolean }> {
-  const name = `logo-${createHash("sha256").update(bytes).digest("hex").slice(0, LOGO_HASH_HEX)}.${ext}`;
+const storeLogo = (dir: string, bytes: Buffer, ext: string) => storeImage(dir, "logo", bytes, ext);
+
+async function storeImage(dir: string, prefix: "logo" | "cover", bytes: Buffer, ext: string): Promise<{ name: string; created: boolean }> {
+  const what = prefix;
+  const name = `${prefix}-${createHash("sha256").update(bytes).digest("hex").slice(0, prefix === "cover" ? COVER_HASH_HEX : LOGO_HASH_HEX)}.${ext}`;
   const file = resolve(dir, name);
   try {
     // O_EXCL | O_NOFOLLOW: never overwrite, never write through a symlink planted at the generated name.
@@ -60,8 +63,8 @@ async function storeLogo(dir: string, bytes: Buffer, ext: string): Promise<{ nam
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
   }
   const st = await lstat(file);
-  if (!st.isFile() || st.isSymbolicLink()) throw new Error("logo name is taken by something that is not a file");
-  if (!(await readFile(file)).equals(bytes)) throw new Error("logo name is taken by a different file");
+  if (!st.isFile() || st.isSymbolicLink()) throw new Error(`${what} name is taken by something that is not a file`);
+  if (!(await readFile(file)).equals(bytes)) throw new Error(`${what} name is taken by a different file`);
   return { name, created: false };
 }
 
@@ -85,7 +88,9 @@ export async function saveProject(dir: string, fields: ProjectFields, opts: Proj
     stored = await storeLogo(dir, bytes, ext);
   }
   const keep = stored?.name;
-  const orphan = previous && previous !== keep ? await orphanOf(dir, previous) : undefined;
+  const coverPath = before !== null && before !== "symlink" ? parseProject(before.toString("utf8")).cover : undefined;
+  // Never delete a file the cover still names.
+  const orphan = previous && previous !== keep && !(coverPath?.type === "image" && coverPath.path === previous) ? await orphanOf(dir, previous) : undefined;
   try {
     if (stored) {
       await resolveLogo(dir, stored.name);
@@ -116,13 +121,13 @@ export async function saveProject(dir: string, fields: ProjectFields, opts: Proj
  * path is a bare generated name in `dir` itself (`logo-<12|16 hex>.<ext>`, no folder), it is a plain file (never a
  * symlink), and its content hashes to the hex in its name, so a hand-made file that merely looks the same is kept.
  */
-async function orphanOf(dir: string, logoPath: string): Promise<{ file: string; bytes: Buffer; mode: number } | undefined> {
-  const m = GENERATED_LOGO_RE.exec(logoPath);
+async function orphanOf(dir: string, logoPath: string, re: RegExp = GENERATED_LOGO_RE, max: number = MAX_LOGO_BYTES): Promise<{ file: string; bytes: Buffer; mode: number } | undefined> {
+  const m = re.exec(logoPath);
   if (!m) return undefined;
   const file = join(resolve(dir), logoPath);
   try {
     const st = await lstat(file);
-    if (!st.isFile() || st.size === 0 || st.size > MAX_LOGO_BYTES) return undefined;
+    if (!st.isFile() || st.size === 0 || st.size > max) return undefined;
     const bytes = await readFile(file);
     if (!createHash("sha256").update(bytes).digest("hex").startsWith(m[1])) return undefined;
     return { file, bytes, mode: st.mode & 0o777 };
@@ -146,4 +151,66 @@ async function readRegular(file: string): Promise<Buffer | null | "symlink"> {
 async function restore(file: string, before: Buffer | null): Promise<void> {
   if (before === null) await unlink(file);
   else await writeFile(file, before);
+}
+
+/** Canonical extension of a cover upload whose content matches its claimed type (png, jpg, webp), or throws. */
+export function checkCoverUpload(up: { name: string; data: string }): { bytes: Buffer; ext: string } {
+  if (typeof up?.name !== "string" || typeof up.data !== "string") throw new Error("bad cover upload");
+  const claimed = extOf(up.name);
+  const ext = claimed === "jpeg" ? "jpg" : claimed;
+  if (!Object.hasOwn(COVER_TYPES, claimed)) throw new Error("cover must be a png, jpg or webp file");
+  if (up.data.length > MAX_COVER_BASE64 || up.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(up.data)) throw new Error(`cover must be at most ${MAX_COVER_BYTES / 1024} KiB`);
+  const bytes = Buffer.from(up.data, "base64");
+  if (bytes.length === 0) throw new Error("cover file is empty");
+  if (bytes.length > MAX_COVER_BYTES) throw new Error(`cover is larger than ${MAX_COVER_BYTES / 1024} KiB`);
+  if (!SIGS[ext](bytes)) throw new Error(`the file is not a valid ${ext} image`);
+  return { bytes, ext };
+}
+
+/**
+ * Apply a validated `setCover` message, with the same guarantees as `saveProject` has for a logo: bytes checked by content,
+ * stored as `cover-<16 hex>.<ext>` with `O_EXCL | O_NOFOLLOW`, `setProject` re-validates the stored file, `gitask.json` plus the
+ * new file are committed by pathspec when `gitask.json` is tracked, and a replaced or removed generated cover is deleted in the
+ * same commit only when its name, plain-file status and sha256 prove it is ours and no other setting still points at it.
+ * On failure the config is restored, a file this call created is removed and a deleted orphan is put back.
+ */
+export async function saveCover(dir: string, cover: CoverInput | null, opts: ProjectOptions = {}): Promise<{ committed: boolean }> {
+  const config = join(resolve(dir), CONFIG_FILE);
+  const before = await readRegular(config);
+  if (before === "symlink") throw new Error(`${CONFIG_FILE} is not a regular file`);
+  const parsed = before !== null ? parseProject(before.toString("utf8")) : undefined;
+  const previous = parsed?.cover?.type === "image" ? parsed.cover : undefined;
+  let stored: { name: string; created: boolean } | undefined;
+  let next: StoredCover | null;
+  if (cover === null) next = null;
+  else if (cover.type === "color") next = { type: "color", value: cover.value };
+  else if ("data" in cover) {
+    const { bytes, ext } = checkCoverUpload(cover);
+    stored = await storeImage(dir, "cover", bytes, ext);
+    next = { type: "image", path: stored.name, position: cover.position ?? previous?.position ?? "center" };
+  } else {
+    if (!previous) throw new Error("there is no cover image to reposition");
+    next = { type: "image", path: previous.path, position: (cover as { position: CoverPosition }).position };
+  }
+  const keep = next?.type === "image" ? next.path : undefined;
+  // Never delete a file the logo (or anything else we know of) still names.
+  const orphan = previous && previous.path !== keep && previous.path !== parsed?.logo ? await orphanOf(dir, previous.path, GENERATED_COVER_RE, MAX_COVER_BYTES) : undefined;
+  try {
+    return await setProject(dir, { cover: next }, {
+      ...opts,
+      ...(stored ? { withFile: join(resolve(dir), stored.name) } : {}),
+      ...(orphan ? { removeFile: orphan.file } : {}),
+    });
+  } catch (e) {
+    await restore(config, before).catch(() => undefined);
+    const root = await repoRoot(dir);
+    if (orphan) {
+      await gitUnstage(root ?? dir, orphan.file).catch(() => undefined);
+      await writeFile(orphan.file, orphan.bytes, { flag: "wx", mode: orphan.mode }).catch(() => undefined);
+    }
+    if (root && stored) await gitUnstage(root, config, join(resolve(dir), stored.name)).catch(() => undefined);
+    else if (root) await gitUnstage(root, config).catch(() => undefined);
+    if (stored?.created) await unlink(join(resolve(dir), stored.name)).catch(() => undefined);
+    throw e;
+  }
 }

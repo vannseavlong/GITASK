@@ -77,3 +77,19 @@ test("heatmap: grid shape, levels, month labels, outside cells", () => {
   assert.equal(heatmap([], "bad"), null);
   assert.equal(heatmap(undefined, "2026-10-30")!.max, 0);
 });
+
+test("activityStats: totals, streaks and the busiest day", async () => {
+  const { activityStats } = await import("../src/views/charts-logic.ts");
+  assert.deepEqual(activityStats(null), { total: 0, activeDays: 0, currentStreak: 0, longestStreak: 0, busiest: null });
+  const h = heatmap([
+    { date: "2026-11-24", count: 1 }, { date: "2026-11-25", count: 4 }, { date: "2026-11-26", count: 2 },
+    { date: "2026-11-28", count: 1 }, { date: "2026-11-29", count: 3 },
+  ], "2026-11-30");
+  const s = activityStats(h);
+  assert.equal(s.total, 11);
+  assert.equal(s.activeDays, 5);
+  assert.equal(s.longestStreak, 3, "24th to 26th");
+  assert.equal(s.currentStreak, 2, "28th and 29th; today (30th) has no change yet");
+  assert.deepEqual(s.busiest, { date: "2026-11-25", count: 4 });
+  assert.equal(activityStats(heatmap([{ date: "2026-11-30", count: 1 }], "2026-11-30")).currentStreak, 1);
+});

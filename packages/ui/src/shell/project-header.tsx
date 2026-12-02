@@ -34,13 +34,18 @@ export function HeaderView({ title, subtitle, layout, hasLogo, src, alt, onLogoE
  * only a quiet "Add project header" action shows. The logo source comes from the host (`logoSrc`), which re-validates the file when it serves it.
  * The logo is fetched again after a save, and after a board update when the last fetch failed.
  */
-export function ProjectHeader({ project, host }: { project: BoardData["project"]; host: Host }) {
+export function ProjectHeader({ project, host, autoOpen = false }: { project: BoardData["project"]; host: Host; /** Open "Customize header" once this turns true (Home's "Change cover"; the caller passes it when the board has loaded). */ autoOpen?: boolean }) {
   const logoPath = project?.logo?.path;
   const logoVersion = project?.logo?.version;
   const [src, setSrc] = React.useState<string | undefined>();
   const [failed, setFailed] = React.useState(false);
   const [rev, setRev] = React.useState(0);
   const [open, setOpen] = React.useState(false);
+  // Home's "Change cover": open the dialog once, when the board (and so the saved project) has arrived.
+  const autoOpened = React.useRef(false);
+  React.useEffect(() => {
+    if (autoOpen && !autoOpened.current) { autoOpened.current = true; setOpen(true); }
+  }, [autoOpen]);
   const refresh = React.useRef(false);
 
   // A new board while the logo failed, or right after a save, asks for the logo again.
