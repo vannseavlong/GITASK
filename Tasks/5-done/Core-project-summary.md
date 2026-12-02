@@ -6,7 +6,7 @@
 - **Tier:** T2 · new core API consumed by a new endpoint (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none (testing)
 - **Worktree:** `GITASK/GITASK-project-summary/` · **Branch:** `feat/project-summary`
-- **Started / updated:** 2026-11-29 / 2026-11-29
+- **Started / updated:** 2026-11-29 / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/config.md`
 - **Depends on:** none
