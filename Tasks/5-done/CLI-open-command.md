@@ -6,7 +6,7 @@
 - **Tier:** T3 · spawns a detached process, handles the token, launches external programs (security gate) (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none (testing)
 - **Worktree:** `GITASK/GITASK-open-command/` · **Branch:** `feat/open-command`
-- **Started / updated:** 2026-11-30 / 2026-11-30
+- **Started / updated:** 2026-11-30 / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/serve.md`
 - **Depends on:** CLI-multi-project-server
