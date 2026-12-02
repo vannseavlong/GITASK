@@ -205,3 +205,25 @@ test("search shortcut: Cmd+K on a Mac, Ctrl+K elsewhere, no other combos", async
   assert.equal(isSearchShortcut(key({ ctrlKey: true, shiftKey: true }), false), false);
   assert.equal(isSearchShortcut(key({}), false), false, "plain k types a letter");
 });
+
+test("tidyBody: header bullets dropped, inline gates split, file lines kept", async () => {
+  const { tidyBody, splitInlineChecks } = await import("../../ui/src/lib/task-body.ts");
+  const body = [
+    "# Ext-x", "", "- **ID:** T-1", "- **Owner:** ann", "- **Tier:** T2 · new screen", "- **Touches:** `a.ts`", "", "## Goal", "Do it.", "",
+    "## Gates (copy the rows)", "- [ ] G1 scope  - [x] G2 static  - [ ] G3 tests", "- [ ] G4 run it", "",
+    "## Done when", "- [x] one", "- [ ] two", "",
+    "## Notes", "```", "## not a heading", "```",
+  ].join("\n");
+  const t = tidyBody(body);
+  assert.deepEqual(t.details.map((d) => d.text), ["- **Tier:** T2 · new screen", "- **Touches:** `a.ts`"], "ID and Owner are in the header");
+  assert.deepEqual(t.sections.map((s) => [s.title, s.kind]), [["Goal", "goal"], ["Gates", "gates"], ["Done when", "done"], ["Notes", "other"]]);
+  const gates = t.sections[1];
+  assert.deepEqual(gates.lines.map((l) => l.text), ["- [ ] G1 scope", "- [x] G2 static", "- [ ] G3 tests", "- [ ] G4 run it"]);
+  assert.deepEqual(gates.lines.map((l) => l.src), [12, 0, 0, 13], "only the first of an inline row keeps its file line");
+  assert.equal(gates.total, 4);
+  assert.equal(gates.done, 1);
+  assert.deepEqual([t.sections[2].done, t.sections[2].total], [1, 2]);
+  assert.equal(t.sections[3].lines.length, 3, "a fenced line that looks like a heading stays in its section");
+  assert.deepEqual(splitInlineChecks({ text: "plain", src: 5 }), [{ text: "plain", src: 5 }]);
+  assert.deepEqual(tidyBody("").sections, []);
+});

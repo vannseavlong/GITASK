@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ext] feat: Ext-ui-detail-readability
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-detail-readability.md
+- Branch/PR: `feat/ui-detail-readability`
+- What changed: The task detail drops the body bullets the header repeats, folds Details, Gates and Done when (with a done count), splits inline gates into rows, reads in a narrower column, and the status can be changed from the header.
+
 ## 2026-12-02 · [Ext] feat: Ext-ui-overview-lists
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ext-ui-overview-lists.md

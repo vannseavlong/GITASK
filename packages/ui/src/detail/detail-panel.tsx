@@ -13,7 +13,9 @@ import type { BoardData, Host } from "@/host/index.ts";
 import { SubtasksSection } from "@/components/subtasks.tsx";
 import { FieldPicker, valuesOf } from "@/components/fields.tsx";
 import { hideSubtaskSection } from "@host-src/body-logic.ts";
-import { Markdown, type SubtaskBinding } from "./markdown.tsx";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BodySections } from "./body-sections.tsx";
+import type { SubtaskBinding } from "./markdown.tsx";
 
 const SHOW_NONE = (v: unknown): string | null => (v === undefined || v === null || v === "" || String(v).toLowerCase() === "none" ? null : String(v));
 
@@ -42,8 +44,19 @@ export function DetailPanel({ host, board, path, onOpenTask, onClose }: {
   React.useEffect(() => host.onMessage((m) => {
     if (m.type === "taskBody") setBody({ path: m.path, text: typeof m.text === "string" ? m.text : null, error: typeof m.text === "string" ? null : String(m.error ?? "unreadable") });
   }), [host]);
-  // A task that disappeared (deleted or moved away from the board) closes the panel.
-  React.useEffect(() => { if (path && board && !task) onClose(); }, [path, board, task, onClose]);
+  // A task that disappeared (deleted) closes the panel; one this panel moved follows to its new file.
+  const movedId = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!(path && board && !task)) return;
+    const moved = movedId.current ? findById(board, movedId.current) : null;
+    movedId.current = null;
+    if (moved) onOpenTask(moved.path); else onClose();
+  }, [path, board, task, onClose, onOpenTask]);
+  const moveTo = (to: string) => {
+    if (!task || to === task.column) return;
+    movedId.current = task.id;
+    host.send({ type: "move", path: task.path, to });
+  };
 
   const subtasks = React.useMemo<SubtaskBinding>(() => ({
     find: (line) => {
@@ -61,7 +74,6 @@ export function DetailPanel({ host, board, path, onOpenTask, onClose }: {
   const total = task?.progress && task.progress.total > 0 ? task.progress : null;
   const fields: [string, string | null][] = task
     ? [
-        ["Column", SHOW_NONE(task.column)],
         ["Tier", SHOW_NONE(task.tier)],
         ["Claimed by", SHOW_NONE(task.claimedBy)],
         ["Started / updated", SHOW_NONE(task.fields?.["started / updated"])],
@@ -96,6 +108,15 @@ export function DetailPanel({ host, board, path, onOpenTask, onClose }: {
               )}
             </div>
             <dl className="m-0 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-1.5 border-b border-border px-4 pb-3 pt-2 text-xs">
+              <div>
+                <dt className="text-[11px] uppercase opacity-70" id="detail-status-l">Status</dt>
+                <dd className="m-0">
+                  <Select value={task.column} onValueChange={moveTo}>
+                    <SelectTrigger aria-labelledby="detail-status-l" className="h-7 w-full text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>{(board?.columns ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </dd>
+              </div>
               <div><dt className="text-[11px] uppercase opacity-70">Owner</dt><dd className="m-0"><AssigneePicker path={task.path} owner={task.owner} people={board?.people} host={host} /></dd></div>
               {fields.filter(([, v]) => v).map(([k, v]) => (
                 <div key={k}><dt className="text-[11px] uppercase opacity-70">{k}</dt><dd className="m-0 break-words">{v}</dd></div>
@@ -137,7 +158,7 @@ export function DetailPanel({ host, board, path, onOpenTask, onClose }: {
               ) : text.text.trim() === "" ? (
                 <p className="opacity-75">This task has no body.</p>
               ) : (
-                <Markdown text={hideSubtaskSection(text.text)} subtasks={subtasks} />
+                <BodySections text={hideSubtaskSection(text.text)} subtasks={subtasks} />
               )}
             </div>
           </>

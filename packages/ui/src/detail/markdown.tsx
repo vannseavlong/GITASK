@@ -16,7 +16,8 @@ export interface SubtaskBinding {
   toggle(line: number): void;
 }
 
-export function Markdown({ text, subtasks }: { text: string; subtasks: SubtaskBinding }) {
+/** `srcLines[i]` is the file line of rendered line i+1 (0 = not a file line); without it rendered lines are file lines. */
+export function Markdown({ text, subtasks, srcLines }: { text: string; subtasks: SubtaskBinding; srcLines?: number[] }) {
   const components = React.useMemo<Components>(() => ({
     a({ href, children }) {
       const ok = safeHref(href);
@@ -24,7 +25,8 @@ export function Markdown({ text, subtasks }: { text: string; subtasks: SubtaskBi
     },
     img: ({ alt }) => <span>{alt}</span>,
     li({ node, className, children }) {
-      const line = node?.position?.start.line ?? null;
+      const rendered = node?.position?.start.line ?? null;
+      const line = rendered === null || !srcLines ? rendered : srcLines[rendered - 1] || null;
       return (
         <li className={className}>
           <LineContext.Provider value={line}>{children}</LineContext.Provider>
@@ -34,7 +36,7 @@ export function Markdown({ text, subtasks }: { text: string; subtasks: SubtaskBi
     input({ type, checked }) {
       return type === "checkbox" ? <TaskBox fallback={!!checked} subtasks={subtasks} /> : null;
     },
-  }), [subtasks]);
+  }), [subtasks, srcLines]);
   return (
     <div className="gitask-md">
       <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={components}>{text}</ReactMarkdown>
