@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ops] docs: Ops-docs-open-refresh
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ops-docs-open-refresh.md
+- Branch/PR: `docs/open-refresh`
+- What changed: `gitask open` and `gitask projects` are in the CLI reference, intro, getting started and FAQ; the open-and-home page covers the sidebar, search, My tasks and detail status; views covers the new Overview, detail and Sprint; new Home, My tasks, Overview, detail and Sprint screenshots (light and dark); page titles and descriptions fit the SEO limits.
+
 ## 2026-12-02 · [Ext] feat: Ext-ui-sprint-style
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ext-ui-sprint-style.md
