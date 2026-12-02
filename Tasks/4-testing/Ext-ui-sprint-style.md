@@ -4,7 +4,7 @@
 - **Repo:** GITASK (packages/ui)
 - **Owner:** SNLRLONG
 - **Tier:** T1 · presentation of one existing view (auto picker, see `PIPELINE.md`)
-- **Claimed by:** claude (sonnet-5-5), 2026-12-02
+- **Claimed by:** none
 - **Worktree:** `GITASK/GITASK-ui-sprint-style/` · **Branch:** `feat/ui-sprint-style`
 - **Started / updated:** 2026-12-02 / 2026-12-02
 - **Due:**
@@ -17,15 +17,15 @@
 Make the Sprint tab match the new Overview style: larger KPI tiles, card sections with a header and count, separated rows, calmer typography.
 
 ## Gates
-- [ ] G1 scope
-- [ ] G2 static
-- [ ] G3 tests (existing)
-- [ ] G4 run it (browser)
-- [ ] G8 PR message
-- [ ] G11 changelog
+- [x] G1 scope
+- [x] G2 static
+- [x] G3 tests (existing)
+- [x] G4 run it (browser)
+- [x] G8 PR message
+- [x] G11 changelog
 
 ## Done when
-- [ ] Sprint tab uses the same tiles, cards and spacing as the Overview
-- [ ] No behaviour change (drag, add, remove, start, complete still work)
-- [ ] Root `CHANGELOG.md` entry added
-- [ ] Worktree and branch removed after merge
+- [x] Sprint tab uses the same tiles, cards and spacing as the Overview
+- [x] No behaviour change (drag, add, remove, start, complete still work)
+- [x] Root `CHANGELOG.md` entry added
+- [x] Worktree and branch removed after merge
