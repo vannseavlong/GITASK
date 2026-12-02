@@ -6,7 +6,7 @@
 - **Tier:** T2 · new command that spawns a process (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none
 - **Worktree:** `GITASK/GITASK-vscode-open-window/` · **Branch:** `feat/vscode-open-window`
-- **Started / updated:** 2026-11-30 / 2026-11-30
+- **Started / updated:** 2026-11-30 / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`
 - **Depends on:** CLI-open-command
