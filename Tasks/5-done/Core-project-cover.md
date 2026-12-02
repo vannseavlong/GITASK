@@ -6,7 +6,7 @@
 - **Tier:** T3 · file upload and writes, git deletes, input validation (security gate) (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none (testing)
 - **Worktree:** `GITASK/GITASK-project-cover/` · **Branch:** `feat/project-cover`
-- **Started / updated:** 2026-11-29 / 2026-11-29
+- **Started / updated:** 2026-11-29 / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/config.md` (Logo, SVG allow-list)
 - **Depends on:** none
