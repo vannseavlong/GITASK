@@ -6,7 +6,7 @@
 - **Tier:** T2 · shared host and header components, new UI mode (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none (testing)
 - **Worktree:** `GITASK/GITASK-ui-project-switcher/` · **Branch:** `feat/ui-project-switcher`
-- **Started / updated:** 2026-11-30 / 2026-11-30
+- **Started / updated:** 2026-11-30 / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/ui.md`
 - **Depends on:** CLI-multi-project-server
