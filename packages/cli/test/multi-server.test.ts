@@ -436,3 +436,16 @@ test("/api/search finds tasks by title, file id or T-number across projects, gro
   assert.equal((await call(s, "GET", "/api/search?q=login", { token: null })).status, 401);
   assert.ok(JSON.stringify(res.json).length < 5000);
 });
+
+test("/api/home names an owner only when every project agrees on the git user", async () => {
+  const agree = await boot();
+  for (const r of [repo("alpha"), repo("beta")]) await add(agree, r.root);
+  assert.equal((await call(agree, "GET", "/api/home")).json.me, "Sam Lee");
+  await agree.close();
+  const mixed = await boot();   // a fresh server: the git user is cached for a minute
+  const a = repo("gamma"), b = repo("delta");
+  b.g("config", "user.name", "Bob Roe");
+  for (const r of [a, b]) await add(mixed, r.root);
+  assert.equal((await call(mixed, "GET", "/api/home")).json.me, undefined, "two git users: no single owner");
+  assert.equal((await call(mixed, "GET", "/api/home?me=Ann")).json.me, "Ann", "a chosen person always wins");
+});

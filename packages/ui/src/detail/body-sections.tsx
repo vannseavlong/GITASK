@@ -41,8 +41,9 @@ function Section({ s, subtasks }: { s: BodySection; subtasks: SubtaskBinding }) 
 }
 
 /** The body of a task file as sections: in file order: Goal and other text open, Done when open, Gates and Details folded. */
-export function BodySections({ text, subtasks }: { text: string; subtasks: SubtaskBinding }) {
-  const body = React.useMemo(() => tidyBody(text), [text]);
+export function BodySections({ text, subtasks, shown }: { text: string; subtasks: SubtaskBinding; shown: readonly string[] }) {
+  const key = shown.join("|");
+  const body = React.useMemo(() => tidyBody(text, key ? key.split("|") : []), [text, key]);
   return (
     <div className="grid max-w-[62ch] gap-4 text-[13px] leading-relaxed">
       {body.sections.map((s, i) => <Section key={`${i}-${s.title}`} s={s} subtasks={subtasks} />)}

@@ -43,6 +43,7 @@ export function DetailPanel({ host, board, path, onOpenTask, onClose }: {
   }, [host, path, board]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => host.onMessage((m) => {
     if (m.type === "taskBody") setBody({ path: m.path, text: typeof m.text === "string" ? m.text : null, error: typeof m.text === "string" ? null : String(m.error ?? "unreadable") });
+    else if (m.type === "error") movedId.current = null; // a refused move must not leave the panel waiting for a file
   }), [host]);
   // A task that disappeared (deleted) closes the panel; one this panel moved follows to its new file.
   const movedId = React.useRef<string | null>(null);
@@ -83,6 +84,11 @@ export function DetailPanel({ host, board, path, onOpenTask, onClose }: {
           ["Estimate", task.estimate === undefined || !estimateUnit(board.sprints) ? null : `${task.estimate} ${estimateUnit(board.sprints)}`],
         ] as [string, string | null][]) : []),
       ]
+    : [];
+
+  // The bullets the header really shows: only those are dropped from the body.
+  const shown = task
+    ? ["owner", ...(task.displayId ? ["id"] : []), ...(task.dependsOn?.length ? ["depends on"] : []), ...fields.filter(([, v]) => v).map(([k]) => k.toLowerCase())]
     : [];
 
   return (
@@ -158,7 +164,7 @@ export function DetailPanel({ host, board, path, onOpenTask, onClose }: {
               ) : text.text.trim() === "" ? (
                 <p className="opacity-75">This task has no body.</p>
               ) : (
-                <BodySections text={hideSubtaskSection(text.text)} subtasks={subtasks} />
+                <BodySections text={hideSubtaskSection(text.text)} subtasks={subtasks} shown={shown} />
               )}
             </div>
           </>

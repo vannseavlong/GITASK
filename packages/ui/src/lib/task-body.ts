@@ -9,12 +9,13 @@ export type SectionKind = "goal" | "gates" | "done" | "other";
 export interface BodySection { title: string; kind: SectionKind; lines: BodyLine[]; done: number; total: number }
 export interface TidyBody { /** Bullet lines the header does not show (Repo, Worktree, Docs, Touches, Tier signals ...). */ details: BodyLine[]; sections: BodySection[] }
 
-/** Header fields: the detail header already shows these, so the same bullet in the body is dropped. */
-const SHOWN_IN_HEADER = new Set(["id", "owner", "claimed by", "started / updated", "due", "depends on", "sprint", "estimate"]);
+/** Default for the bullets the detail header shows. The panel passes the keys it really rendered (see `tidyBody`). */
+export const HEADER_KEYS: readonly string[] = ["id", "owner", "claimed by", "started / updated", "due", "depends on", "sprint", "estimate"];
 const META = /^\s*[-*]\s+\*\*(.+?):\*\*\s*(.*)$/;
 const H1 = /^#\s+\S/;
-const H2 = /^##\s+(.*?)\s*#*\s*$/;
+const H2 = /^##\s+(.*?)(?:\s+#+)?\s*$/; // a closing run of # needs a space before it, so "C#" stays
 const FENCE = /^\s*(`{3,}|~{3,})/;
+const CONTINUES = /^(\s{2,}|\t)\S/; // an indented line continues the bullet above it
 const CHECK_ITEM = /^(\s*)[-*]\s+\[[ xX]\]\s/;
 const CHECK_SPLIT = /\s+(?=[-*]\s+\[[ xX]\]\s)/;
 
@@ -39,7 +40,13 @@ function trimBlank(lines: BodyLine[]): BodyLine[] {
   return lines.slice(a, b);
 }
 
-export function tidyBody(text: string): TidyBody {
+/**
+ * `shown` is the set of lower-case bullet keys the header displays with a value. A bullet is dropped only when the header
+ * shows it, so a value the header leaves out (no sprints on, no estimate unit, an empty field) stays readable in Details.
+ */
+export function tidyBody(text: string, shown: readonly string[] = HEADER_KEYS): TidyBody {
+  const hidden = new Set(shown);
+  let last: "details" | "dropped" | null = null; // where the last preamble bullet went, for its indented lines
   const details: BodyLine[] = [];
   const raw: { title: string; lines: BodyLine[] }[] = [];
   let cur: { title: string; lines: BodyLine[] } | null = null; // null = before the first "##"
@@ -52,9 +59,11 @@ export function tidyBody(text: string): TidyBody {
     const h = H2.exec(t);
     if (h) { cur = { title: h[1], lines: [] }; raw.push(cur); return; }
     if (!cur) { // preamble: the "# Title" line and the "- **Key:** value" bullets
-      if (H1.test(t) || t.trim() === "") return;
+      if (H1.test(t) || t.trim() === "") { if (t.trim() === "") last = null; return; }
       const m = META.exec(t);
-      if (m) { if (!SHOWN_IN_HEADER.has(m[1].trim().toLowerCase())) details.push(line); return; }
+      if (m) { if (hidden.has(m[1].trim().toLowerCase())) last = "dropped"; else { details.push(line); last = "details"; } return; }
+      if (last && CONTINUES.test(t)) { if (last === "details") details.push(line); return; }
+      last = null;
       cur = { title: "", lines: [line] }; raw.push(cur); return;
     }
     cur.lines.push(line);

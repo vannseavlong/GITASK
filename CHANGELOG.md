@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ext] fix: Ext-ui-review-fixes
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-review-fixes.md
+- Branch/PR: `fix/ui-review-fixes`
+- What changed: Code review fixes: the Sprint tile never shows a blank value; the task detail drops a body bullet only when the header shows it, keeps indented lines under a bullet, and keeps a trailing `#` in a heading; a refused status move no longer leaves a stale marker; Home names an owner only when all projects share one git user; the My tasks page has one heading and the search shortcut; the heatmap comment and the Home architecture note are corrected.
+
 ## 2026-12-02 · [Ops] docs: Ops-docs-open-refresh
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ops-docs-open-refresh.md

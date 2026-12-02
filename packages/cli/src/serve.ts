@@ -249,7 +249,10 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
     }
     const live = out.filter((p) => !(p as { missing?: boolean }).missing) as { open: number; late: number; dueThisWeek: number; doneThisWeek: number }[];
     const sum = (k: "open" | "late" | "dueThisWeek" | "doneThisWeek") => live.reduce((n, p) => n + p[k], 0);
-    const owner = me || (list[0] ? await meFor(list[0]) : ""); // who "me" is: the chosen person, else the git user of the first project
+    // Who "me" is: the chosen person, else the git user every project agrees on. Projects with different git users have no
+    // single owner to name, so none is shown (each project's own rows still match its own user).
+    const users = new Set((await Promise.all(list.filter((p) => existsSync(p.tasksDir)).map((p) => meFor(p)))).filter(Boolean));
+    const owner = me || (users.size === 1 ? [...users][0] : "");
     return { projects: out, ...(owner ? { me: owner } : {}), totals: { projects: list.length, open: sum("open"), late: sum("late"), dueThisWeek: sum("dueThisWeek"), doneThisWeek: sum("doneThisWeek") } };
   }
   async function pushHome(force = false, only?: ServerResponse): Promise<void> {

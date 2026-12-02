@@ -209,7 +209,6 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   return [ref, w];
 }
 
-/** GitHub-style contribution grid: weeks are columns, weekdays rows (Mon, Wed, Fri labelled). */
 function Stat({ value, label, span }: { value: React.ReactNode; label: string; span?: boolean }) {
   return (
     <div className={span ? "col-span-2" : undefined}>
@@ -232,6 +231,7 @@ function ActivityNumbers({ stats: s }: { stats: ReturnType<typeof activityStats>
   );
 }
 
+/** GitHub-style contribution grid: weeks are columns, weekdays rows (Mon, Wed, Fri labelled). */
 export function ActivityHeatmap({ heat }: { heat: Heatmap | null }) {
   const tip = useTip();
   const cols = heat?.weeks.length ?? 0;

@@ -63,6 +63,13 @@ export function sprintDates(sprint: Sprint, today: string): { range: string; sta
   return { range, status: left === 0 ? "ends today" : `${days(left)} left`, overdue: false };
 }
 
+/** The fourth Sprint tile: days left while active (a sprint with no end date says "active", never a blank), else the state. */
+export function dateTile(sprint: Sprint, dates: { range: string; status: string; overdue: boolean }): { value: string; label: string } {
+  if (sprint.state !== "active") return { value: sprint.state, label: dates.range || "sprint" };
+  if (/ left$/.test(dates.status)) return { value: dates.status.replace(/ left$/, ""), label: "left in the sprint" };
+  return { value: dates.status || "active", label: dates.status ? dates.range || "sprint" : dates.range || "no end date" };
+}
+
 /** The sprint the planning pane works on: the one in scope when still open, else the active one, else the newest planned. */
 export function planningSprint(data: SprintData, saved: string | undefined): Sprint | undefined {
   const scope = resolveScope(saved, data);

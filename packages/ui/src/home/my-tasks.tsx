@@ -5,12 +5,12 @@ import type { MultiHost } from "@/host/index.ts";
 import { isDueSoon, isOverdue, type MyRow } from "@/lib/home.ts";
 
 /** "My tasks across projects": ID, Task, Project, Status, Due. Overdue dates are red (and say "overdue" to a screen reader). A row opens that task in its project. */
-export function MyTasks({ multi, rows, today, filter, onFilter }: { multi: MultiHost; rows: MyRow[]; today: string; filter: "soon" | "all"; onFilter: (f: "soon" | "all") => void }) {
+export function MyTasks({ multi, rows, today, filter, onFilter, heading = true }: { multi: MultiHost; rows: MyRow[]; today: string; filter: "soon" | "all"; onFilter: (f: "soon" | "all") => void; /** false on the My tasks page, whose own h1 already names the table. */ heading?: boolean }) {
   const shown = filter === "soon" ? rows.filter((r) => isDueSoon(r.due, today)) : rows;
   return (
-    <section aria-labelledby="my-tasks-h" className="grid gap-2">
+    <section {...(heading ? { "aria-labelledby": "my-tasks-h" } : { "aria-label": "Tasks assigned to you" })} className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="my-tasks-h" className="text-base font-semibold">My tasks across projects</h2>
+        {heading ? <h2 id="my-tasks-h" className="text-base font-semibold">My tasks across projects</h2> : <span />}
         <div role="group" aria-label="Filter my tasks" className="flex gap-1">
           <Button size="sm" variant={filter === "soon" ? "secondary" : "ghost"} aria-pressed={filter === "soon"} onClick={() => onFilter("soon")}>Due soon</Button>
           <Button size="sm" variant={filter === "all" ? "secondary" : "ghost"} aria-pressed={filter === "all"} onClick={() => onFilter("all")}>All ({rows.length})</Button>

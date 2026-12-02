@@ -9,7 +9,7 @@ import { StatTile } from "@/components/stat-tile.tsx";
 import { cn } from "@/lib/utils";
 import type { Sprint, Task } from "gitask-core";
 import { isAmount } from "@core-src/sprint-rules.ts";
-import { capacityUse, estimateUnit, planningSprint, sprintDates, sprintProgress } from "@host-src/sprint-scope.ts";
+import { capacityUse, dateTile, estimateUnit, planningSprint, sprintDates, sprintProgress } from "@host-src/sprint-scope.ts";
 import type { Host } from "@/host/index.ts";
 import type { ViewProps } from "./registry.tsx";
 
@@ -134,6 +134,7 @@ export function SprintView({ unscoped, full, host, ui, update, openTask, complet
 
   const progress = sprint && sprintProgress(full, sprint.id);
   const dates = sprint && sprintDates(sprint, localToday());
+  const tile = sprint && dates ? dateTile(sprint, dates) : { value: "", label: "" };
   return (
     <div className="space-y-4 p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +155,7 @@ export function SprintView({ unscoped, full, host, ui, update, openTask, complet
           <StatTile value={total} label={total === 1 ? "task in sprint" : "tasks in sprint"} />
           <StatTile value={`${progress.done}/${progress.total}`} label="done" />
           {use ? <StatTile value={`${use.used}/${use.capacity}`} label={`${unit ?? "points"} planned${use.over ? " · over capacity" : ""}`} warn={use.over} /> : <StatTile value={open.length} label="in the backlog" />}
-          <StatTile value={dates && sprint.state === "active" ? dates.status.replace(/ left$/, "") : sprint.state} label={dates && sprint.state === "active" && /left$/.test(dates.status) ? "left in the sprint" : dates?.range || "sprint"} warn={!!dates?.overdue} />
+          <StatTile value={tile.value} label={tile.label} warn={!!dates?.overdue} />
         </div>
       )}
       {!sprint ? (

@@ -227,3 +227,19 @@ test("tidyBody: header bullets dropped, inline gates split, file lines kept", as
   assert.deepEqual(splitInlineChecks({ text: "plain", src: 5 }), [{ text: "plain", src: 5 }]);
   assert.deepEqual(tidyBody("").sections, []);
 });
+
+test("tidyBody: only bullets the header shows are dropped", async () => {
+  const { tidyBody } = await import("../../ui/src/lib/task-body.ts");
+  const body = ["# Ext-x", "", "- **Owner:** ann", "- **Sprint:** S2", "- **Estimate:** 5", "- **Due:** 2026-12-01", "", "## Goal", "Do it."].join("\n");
+  assert.deepEqual(tidyBody(body, ["owner"]).details.map((d) => d.text), ["- **Sprint:** S2", "- **Estimate:** 5", "- **Due:** 2026-12-01"], "no sprints on: Sprint and Estimate stay readable");
+  assert.deepEqual(tidyBody(body, ["owner", "sprint", "estimate", "due"]).details, []);
+  assert.deepEqual(tidyBody(body, []).details.length, 4);
+});
+
+test("tidyBody: indented lines follow the bullet above, and a closing # needs a space", async () => {
+  const { tidyBody } = await import("../../ui/src/lib/task-body.ts");
+  const body = ["# T", "", "- **Touches:**", "  - `a.ts`", "  - `b.ts`", "- **Owner:** ann", "  - a note under a dropped bullet", "", "## Migrate to C#", "x", "## Notes ##", "y"].join("\n");
+  const t = tidyBody(body);
+  assert.deepEqual(t.details.map((d) => d.text), ["- **Touches:**", "  - `a.ts`", "  - `b.ts`"]);
+  assert.deepEqual(t.sections.map((s) => s.title), ["Migrate to C#", "Notes"], "no stray untitled section, C# keeps its #");
+});

@@ -47,7 +47,8 @@ export function HomePage({ multi }: { multi: MultiHost }) {
         <h1 className="text-xl font-semibold">My tasks</h1>
         <p role="status" className="text-sm text-muted-foreground">{data ? `${rows.length} open ${rows.length === 1 ? "task" : "tasks"} assigned to ${owner || "you"}, across ${data.totals.projects} ${data.totals.projects === 1 ? "project" : "projects"}` : error ? "" : "Loading…"}</p>
         {error && <p role="alert" className="mt-3 text-destructive">{error}</p>}
-        <div className="mt-4"><MyTasks multi={multi} rows={rows} today={today} filter={pageFilter} onFilter={setPageFilter} /></div>
+        <div className="mt-3"><HomeSearch multi={multi} /></div>
+        <div className="mt-4"><MyTasks multi={multi} rows={rows} today={today} filter={pageFilter} onFilter={setPageFilter} heading={false} /></div>
       </main>
     );
   }
