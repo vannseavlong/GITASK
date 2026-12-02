@@ -6,7 +6,7 @@
 - **Tier:** T0 · docs, screenshots and a changelog entry only (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none
 - **Worktree:** `GITASK/GITASK-docs-open/` · **Branch:** `docs/open-window`
-- **Started / updated:** none / 2026-11-30
+- **Started / updated:** none / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`
 - **Depends on:** all other tasks of the plan
