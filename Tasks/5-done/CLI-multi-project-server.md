@@ -6,7 +6,7 @@
 - **Tier:** T3 · token and auth state on disk, new authenticated endpoints, process lifecycle (security gate) (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none (testing)
 - **Worktree:** `GITASK/GITASK-multi-project-server/` · **Branch:** `feat/multi-project-server`
-- **Started / updated:** 2026-11-29 / 2026-11-30
+- **Started / updated:** 2026-11-29 / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/serve.md`
 - **Depends on:** Core-project-summary, Core-project-cover
