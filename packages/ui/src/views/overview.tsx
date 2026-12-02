@@ -7,7 +7,7 @@ import { completedPerWeek, heatmap, tasksPerPerson, type ChartBoard } from "@hos
 import { ActivityHeatmap, Donut, PersonBars, WeekBars, slot } from "./overview-charts.tsx";
 import type { ViewProps } from "./registry.tsx";
 
-const LIMIT = 25;
+const LIMIT = 6; // rows per list before "Show all"
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const pad = (n: number) => (n < 10 ? "0" : "") + n;
 function localToday(): string {
@@ -24,36 +24,41 @@ function Tile({ n, label, warn }: { n: number; label: string; warn?: boolean }) 
   );
 }
 
-function ItemList({ id, title, items, none, detail, all, onToggleAll, openTask }: {
+function ItemList({ id, title, items, none, detail, all, onToggleAll, openTask, warn }: {
   id: string; title: string; items: Item[]; none: string; detail: (i: Item) => string;
-  all: boolean; onToggleAll: () => void; openTask: (p: string) => void;
+  all: boolean; onToggleAll: () => void; openTask: (p: string) => void; warn?: boolean;
 }) {
   const shown = all ? items : items.slice(0, LIMIT);
   return (
-    <section className="min-w-0 rounded-md border border-border bg-sidebar p-2.5" aria-label={title}>
-      <h3 className="mb-2 text-xs uppercase opacity-85">{title} ({items.length})</h3>
+    <section className="flex min-w-0 flex-col rounded-lg border border-border bg-sidebar" aria-label={`${title} (${items.length})`}>
+      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <span aria-hidden className={cn("rounded-full bg-secondary px-2 text-xs font-medium tabular-nums", warn && items.length > 0 && "bg-destructive/15 text-destructive")}>{items.length}</span>
+      </header>
       {items.length === 0 ? (
-        <div className="py-1 text-xs opacity-70">{none}</div>
+        <p className="px-4 py-4 text-sm opacity-70">{none}</p>
       ) : (
-        <ul className="m-0 list-none p-0">
+        <ul className={cn("m-0 list-none divide-y divide-border p-0", all && "max-h-96 overflow-y-auto")}>
           {shown.map((it) => (
             <li key={`${id}-${it.path}`}>
               <button
                 type="button"
-                className="block w-full rounded-sm px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+                className="block w-full px-4 py-2.5 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => openTask(it.path)}
               >
-                <span className="block break-words">{it.title}</span>
-                <span className="block text-[11px] opacity-75">{detail(it)}</span>
+                <span className="block truncate text-sm font-medium" title={it.title}>{it.title}</span>
+                <span className="mt-0.5 block truncate text-xs opacity-70" title={detail(it)}>{detail(it)}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
       {items.length > LIMIT && (
-        <Button variant="secondary" size="sm" className="mt-1.5" onClick={onToggleAll}>
-          {all ? "Show fewer" : `Show all ${items.length}`}
-        </Button>
+        <div className="mt-auto border-t border-border p-2">
+          <Button variant="ghost" size="sm" className="w-full" onClick={onToggleAll}>
+            {all ? "Show fewer" : `Show all ${items.length}`}
+          </Button>
+        </div>
       )}
     </section>
   );
@@ -107,9 +112,9 @@ export function OverviewView({ board, full, ui, update, openTask }: ViewProps) {
         <div className="min-w-0 flex-1 basis-[34rem]"><ActivityHeatmap heat={charts.heat} /></div>
         <div className="w-full shrink-0 lg:w-[22rem]"><WeekBars title="Completed per week" weeks={charts.weeks} empty="No tasks completed in the last 12 weeks." /></div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] items-start gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-stretch gap-4">
         {lists.map((l) => (
-          <ItemList key={l.id} {...l} all={!!allMap[l.id]} onToggleAll={() => toggle(l.id)} openTask={openTask} />
+          <ItemList key={l.id} {...l} warn={l.id === "overdue" || l.id === "stale"} all={!!allMap[l.id]} onToggleAll={() => toggle(l.id)} openTask={openTask} />
         ))}
       </div>
       {o.undated > 0 && <div className="text-xs opacity-70">{plural(o.undated, "open task")} without an updated date are not counted as stale.</div>}

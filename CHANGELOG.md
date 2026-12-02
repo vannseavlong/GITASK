@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ext] feat: Ext-ui-overview-lists
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-overview-lists.md
+- Branch/PR: `feat/ui-overview-lists`
+- What changed: The Overview lists (Overdue, Not updated, Claimed, Recently updated) are equal-height cards with a count, six rows by default, separated rows and Show all.
+
 ## 2026-12-02 · [Ext] feat: Ext-ui-activity-stats
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ext-ui-activity-stats.md
