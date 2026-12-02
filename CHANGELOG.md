@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ext] feat: Ext-ui-sprint-style
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-sprint-style.md
+- Branch/PR: `feat/ui-sprint-style`
+- What changed: The Sprint tab uses the Overview style: four stat tiles (tasks, done, points planned, days left), card panes with count pills and divided rows, and a roomier sprint strip.
+
 ## 2026-12-02 · [Ext] feat: Ext-ui-detail-readability
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ext-ui-detail-readability.md

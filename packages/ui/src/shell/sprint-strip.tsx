@@ -26,15 +26,15 @@ export function SprintStrip({ ui, board, onComplete }: { ui: UiState; board: Boa
         <div key={w} role="status" className="shrink-0 px-3 py-1 text-xs text-destructive">{w}</div>
       ))}
       {sprint && dates && (
-        <section aria-label="Sprint" data-testid="sprint-strip" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1.5 text-xs">
-          <strong>{sprint.name}</strong>
+        <section aria-label="Sprint" data-testid="sprint-strip" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2.5 text-sm">
+          <strong className="text-base">{sprint.name}</strong>
           {sprint.state === "closed" && <Badge variant="outline">closed · read only</Badge>}
           {sprint.goal && <span className="min-w-0 break-words opacity-80">{sprint.goal}</span>}
           <span className={cn("whitespace-nowrap", dates.overdue && "font-semibold text-destructive")}>
             {[dates.range, sprint.state === "closed" ? "" : dates.status].filter(Boolean).join(" · ")}
           </span>
           {progress && <span className="ml-auto flex items-center gap-2 whitespace-nowrap">
-            {progress.total > 0 && <Progress value={(100 * progress.done) / progress.total} className="w-24" />}
+            {progress.total > 0 && <Progress value={(100 * progress.done) / progress.total} className="w-32" />}
             <span>
               {progress.done}/{progress.total} tasks
               {progress.points && ` · ${progress.points.done}/${progress.points.total} ${progress.points.unit}`}

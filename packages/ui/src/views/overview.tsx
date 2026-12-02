@@ -2,6 +2,7 @@ import * as React from "react";
 import { computeOverview, type Item } from "@host-src/views/overview-logic.ts";
 import type { OverviewBoard } from "@host-src/views/overview-logic.ts";
 import { Button } from "@/components/ui/button";
+import { StatTile } from "@/components/stat-tile.tsx";
 import { cn } from "@/lib/utils";
 import { completedPerWeek, heatmap, tasksPerPerson, type ChartBoard } from "@host-src/views/charts-logic.ts";
 import { ActivityHeatmap, Donut, PersonBars, WeekBars, slot } from "./overview-charts.tsx";
@@ -15,14 +16,7 @@ function localToday(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function Tile({ n, label, warn }: { n: number; label: string; warn?: boolean }) {
-  return (
-    <div className={cn("rounded-lg border border-border bg-sidebar px-5 py-4", warn && n > 0 && "border-destructive")}>
-      <div className="text-4xl font-semibold tabular-nums leading-none">{n}</div>
-      <div className="mt-2 text-sm opacity-80">{label}</div>
-    </div>
-  );
-}
+const Tile = ({ n, label, warn }: { n: number; label: string; warn?: boolean }) => <StatTile value={n} label={label} warn={warn && n > 0} />;
 
 function ItemList({ id, title, items, none, detail, all, onToggleAll, openTask, warn }: {
   id: string; title: string; items: Item[]; none: string; detail: (i: Item) => string;

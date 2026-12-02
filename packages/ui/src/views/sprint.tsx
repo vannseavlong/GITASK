@@ -5,12 +5,16 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { NewTaskDialog } from "@/components/new-task-dialog.tsx";
 import { SprintDialog } from "@/components/sprint-dialog.tsx";
+import { StatTile } from "@/components/stat-tile.tsx";
 import { cn } from "@/lib/utils";
 import type { Sprint, Task } from "gitask-core";
 import { isAmount } from "@core-src/sprint-rules.ts";
-import { capacityUse, estimateUnit, planningSprint } from "@host-src/sprint-scope.ts";
+import { capacityUse, estimateUnit, planningSprint, sprintDates, sprintProgress } from "@host-src/sprint-scope.ts";
 import type { Host } from "@/host/index.ts";
 import type { ViewProps } from "./registry.tsx";
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 
 /** Inline estimate: saved on Enter or when focus leaves; text that is not a number goes back. */
 function Estimate({ task, unit, host }: { task: Task; unit: string; host: Host }) {
@@ -44,8 +48,9 @@ function Estimate({ task, unit, host }: { task: Task; unit: string; host: Host }
   );
 }
 
-function Pane({ title, count, tasks, empty, action, onDropPath, host, unit, openTask, header }: {
+function Pane({ title, badge, count, tasks, empty, action, onDropPath, host, unit, openTask, header }: {
   title: string;
+  badge?: string;
   count: string;
   tasks: Task[];
   empty: string;
@@ -59,27 +64,31 @@ function Pane({ title, count, tasks, empty, action, onDropPath, host, unit, open
   const [over, setOver] = React.useState(false);
   return (
     <section
-      aria-label={title}
-      className={cn("min-w-72 flex-1 basis-80 rounded-md border border-border bg-sidebar p-2", over && "outline-2 outline-dashed outline-ring")}
+      aria-label={badge ? `${title} (${badge})` : title}
+      className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-sidebar", over && "outline-2 outline-dashed outline-ring")}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => { e.preventDefault(); setOver(false); onDropPath(e.dataTransfer.getData("text/plain")); }}
     >
-      <h3 className="mb-2 flex items-center justify-between gap-2 text-xs uppercase opacity-90"><span>{title}</span><span>{count}</span></h3>
-      {header}
-      {tasks.length === 0 && <div className="p-2 text-xs opacity-60">{empty}</div>}
-      <ul className="m-0 list-none p-0">
+      <header className="flex items-center gap-2 border-b border-border px-4 py-3">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {badge && <Badge variant="outline">{badge}</Badge>}
+        <span className="ml-auto rounded-full bg-secondary px-2 text-xs font-medium tabular-nums">{count}</span>
+      </header>
+      {header && <div className="border-b border-border px-4 py-2.5">{header}</div>}
+      {tasks.length === 0 && <p className="px-4 py-4 text-sm opacity-70">{empty}</p>}
+      <ul className="m-0 list-none divide-y divide-border p-0">
         {tasks.map((t) => (
           <li
             key={t.path}
             draggable
             data-testid="sprint-task"
             onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.path); }}
-            className="mb-1.5 flex cursor-grab flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2 text-card-foreground"
+            className="flex cursor-grab flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 hover:bg-accent/40"
           >
-            <button type="button" className="min-w-0 flex-1 basis-40 break-words rounded-sm text-left text-[13px] outline-none hover:underline focus-visible:ring-1 focus-visible:ring-ring" onClick={() => openTask(t.path)}>
-              {t.displayId && <span className="mr-1.5 font-mono text-[11px] opacity-70">{t.displayId}</span>}
-              {t.title}
+            <button type="button" className="min-w-0 flex-1 basis-40 rounded-sm text-left outline-none focus-visible:ring-1 focus-visible:ring-ring" onClick={() => openTask(t.path)}>
+              <span className="block truncate text-sm font-medium hover:underline" title={t.title}>{t.title}</span>
+              {t.displayId && <span className="block font-mono text-[11px] opacity-60">{t.displayId}</span>}
             </button>
             <Badge variant="outline">{t.column.replace(/^\d+-/, "")}</Badge>
             {unit && <Estimate task={t} unit={unit} host={host} />}
@@ -123,9 +132,11 @@ export function SprintView({ unscoped, full, host, ui, update, openTask, complet
     if (task && (task.sprint ?? null) !== id) host.send({ type: "setTaskSprint", path, sprint: id });
   };
 
+  const progress = sprint && sprintProgress(full, sprint.id);
+  const dates = sprint && sprintDates(sprint, localToday());
   return (
-    <div className="p-3">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="space-y-4 p-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant={sprint ? "secondary" : "default"} onClick={() => setDialog({})}>{data.list.length ? "New sprint" : "Plan a sprint"}</Button>
         {sprint && <Button size="sm" variant="secondary" onClick={() => setDialog({ edit: sprint })}>Edit sprint</Button>}
         {sprint && <Button size="sm" variant="secondary" onClick={() => setNewTask(true)}>+ New task</Button>}
@@ -138,16 +149,24 @@ export function SprintView({ unscoped, full, host, ui, update, openTask, complet
         {sprint && sprint.id === data.active && <Button size="sm" onClick={() => completeSprint(sprint.id)}>Complete sprint</Button>}
         {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
       </div>
+      {sprint && progress && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile value={total} label={total === 1 ? "task in sprint" : "tasks in sprint"} />
+          <StatTile value={`${progress.done}/${progress.total}`} label="done" />
+          {use ? <StatTile value={`${use.used}/${use.capacity}`} label={`${unit ?? "points"} planned${use.over ? " · over capacity" : ""}`} warn={use.over} /> : <StatTile value={open.length} label="in the backlog" />}
+          <StatTile value={dates && sprint.state === "active" ? dates.status.replace(/ left$/, "") : sprint.state} label={dates && sprint.state === "active" && /left$/.test(dates.status) ? "left in the sprint" : dates?.range || "sprint"} warn={!!dates?.overdue} />
+        </div>
+      )}
       {!sprint ? (
-        <div className="py-6 opacity-70">No open sprint. Plan one to pick tasks from the backlog.</div>
+        <div className="rounded-lg border border-dashed border-border py-8 text-center text-sm opacity-70">No open sprint. Plan one to pick tasks from the backlog.</div>
       ) : (
-        <div className="flex flex-wrap items-start gap-3">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           <Pane
             title="Backlog"
             count={String(backlog.length)}
             tasks={backlog}
             empty={open.length ? "No tasks match the filters." : "Backlog is empty."}
-            header={<Input type="search" value={q} placeholder="Search backlog" aria-label="Search backlog" className="mb-2" onChange={(e) => setQ(e.target.value)} />}
+            header={<Input type="search" value={q} placeholder="Search backlog" aria-label="Search backlog" onChange={(e) => setQ(e.target.value)} />}
             action={{ label: "Add", verb: (t) => `Add ${t.title} to ${sprint.name}`, run: (p) => assign(p, sprint.id) }}
             onDropPath={(p) => assign(p, null)}
             host={host}
@@ -155,12 +174,13 @@ export function SprintView({ unscoped, full, host, ui, update, openTask, complet
             openTask={openTask}
           />
           <Pane
-            title={`${sprint.name} (${sprint.id}, ${sprint.state})`}
+            title={sprint.name}
+            badge={`${sprint.id}, ${sprint.state}`}
             count={String(members.length)}
             tasks={members}
             empty={total ? "No tasks match the filters." : "Add tasks from the backlog."}
             header={use && (
-              <div className="mb-2 flex items-center gap-2 text-xs">
+              <div className="flex items-center gap-2 text-xs">
                 <Progress value={use.capacity ? Math.min(100, (100 * use.used) / use.capacity) : 100} className="flex-1" />
                 <span className={cn("whitespace-nowrap", use.over && "font-semibold text-destructive")}>{use.used}/{use.capacity} {unit}{use.over && " · over capacity"}</span>
               </div>
