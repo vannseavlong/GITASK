@@ -4,6 +4,7 @@ import type { HomeData, MultiHost } from "@/host/index.ts";
 import { ManageProjectsDialog } from "@/components/manage-projects-dialog.tsx";
 import { isLive, myRows } from "@/lib/home.ts";
 import { readCollapsed, readMe, writeCollapsed, writeMe } from "@/lib/me.ts";
+import { MY_TASKS_HASH, useHash } from "@/lib/hash.ts";
 import { cn } from "@/lib/utils";
 import { ProjectSwatch } from "./project-swatch.tsx";
 
@@ -49,7 +50,9 @@ export function MultiShell({ multi, children }: { multi: MultiHost; children: Re
   const owner = me || data?.me || "";
   const state = React.useMemo<MultiState>(() => ({ owner, data, error, me, setMe, refresh: load, openManage: () => setManage(true) }), [owner, data, error, me, setMe, load]);
   const mine = React.useMemo(() => myRows(data).length, [data]);
-  const onHome = multi.view === "home";
+  const hash = useHash();
+  const onTasks = multi.view === "home" && hash === MY_TASKS_HASH;
+  const onHome = multi.view === "home" && !onTasks;
 
   const item = "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring";
   return (
@@ -72,7 +75,7 @@ export function MultiShell({ multi, children }: { multi: MultiHost; children: Re
             <a href="/?view=home" title="Home" aria-label={collapsed ? "Home" : undefined} aria-current={onHome ? "page" : undefined} className={cn(item, collapsed && "justify-center", onHome && "bg-accent font-medium")}>
               <Home className="size-4 shrink-0" aria-hidden />{!collapsed && "Home"}
             </a>
-            <a href="/?view=home#my-tasks-h" title="My tasks" aria-label={collapsed ? `My tasks, ${mine}` : undefined} className={cn(item, collapsed ? "justify-center" : "justify-between")}>
+            <a href={`/?view=home${MY_TASKS_HASH}`} title="My tasks" aria-label={collapsed ? `My tasks, ${mine}` : undefined} aria-current={onTasks ? "page" : undefined} className={cn(item, collapsed ? "justify-center" : "justify-between", onTasks && "bg-accent font-medium")}>
               <span className="flex items-center gap-2"><ListChecks className="size-4 shrink-0" aria-hidden />{!collapsed && "My tasks"}</span>
               {!collapsed && <span className="rounded-full bg-secondary px-1.5 text-xs tabular-nums"><span aria-hidden>{mine}</span><span className="sr-only">{mine} tasks</span></span>}
             </a>

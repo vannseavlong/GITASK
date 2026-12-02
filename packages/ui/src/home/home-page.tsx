@@ -4,6 +4,7 @@ import type { MultiHost } from "@/host/index.ts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { greeting, myRows, peopleIds } from "@/lib/home.ts";
 import { AUTO } from "@/lib/me.ts";
+import { MY_TASKS_HASH, useHash } from "@/lib/hash.ts";
 import { useMultiState } from "@/shell/multi-shell.tsx";
 import { RemoveProjectDialog, RenameProjectDialog } from "./card-dialogs.tsx";
 import { HomeSearch } from "./home-search.tsx";
@@ -33,18 +34,31 @@ export function HomePage({ multi }: { multi: MultiHost }) {
   const [now, setNow] = React.useState(() => Date.now());
   React.useEffect(() => setNow(Date.now()), [data]);
 
+  const [pageFilter, setPageFilter] = React.useState<"soon" | "all">("all");
+  const tasksPage = useHash() === MY_TASKS_HASH;
   const rows = React.useMemo(() => myRows(data), [data]);
   const today = todayStr();
   const people = peopleIds(data);
   const totals = data?.totals;
 
+  if (tasksPage) {
+    return (
+      <main className="min-w-0 flex-1 overflow-auto p-4 md:p-6" aria-label="My tasks">
+        <h1 className="text-xl font-semibold">My tasks</h1>
+        <p role="status" className="text-sm text-muted-foreground">{data ? `${rows.length} open ${rows.length === 1 ? "task" : "tasks"} assigned to ${owner || "you"}, across ${data.totals.projects} ${data.totals.projects === 1 ? "project" : "projects"}` : error ? "" : "Loading…"}</p>
+        {error && <p role="alert" className="mt-3 text-destructive">{error}</p>}
+        <div className="mt-4"><MyTasks multi={multi} rows={rows} today={today} filter={pageFilter} onFilter={setPageFilter} /></div>
+      </main>
+    );
+  }
   return (
     <>
       <main className="min-w-0 flex-1 overflow-auto p-4 md:p-6" aria-label="Home">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0 flex-1 basis-80">
             <h1 className="text-xl font-semibold">{greeting(new Date().getHours())}{owner ? `, ${owner}` : ""}</h1>
             <p role="status" className="text-sm text-muted-foreground">{totals ? `${totals.projects} ${totals.projects === 1 ? "project" : "projects"} · ${totals.open} open ${totals.open === 1 ? "task" : "tasks"}` : error ? "" : "Loading…"}</p>
+            <div className="mt-3"><HomeSearch multi={multi} /></div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -58,7 +72,6 @@ export function HomePage({ multi }: { multi: MultiHost }) {
                 </SelectContent>
               </Select>
             </div>
-            <HomeSearch multi={multi} />
           </div>
         </div>
         {error && <p role="alert" className="mt-3 text-destructive">{error}</p>}

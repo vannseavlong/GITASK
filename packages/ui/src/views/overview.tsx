@@ -17,9 +17,9 @@ function localToday(): string {
 
 function Tile({ n, label, warn }: { n: number; label: string; warn?: boolean }) {
   return (
-    <div className={cn("min-w-32 rounded-md border border-border bg-sidebar px-3.5 py-2.5", warn && n > 0 && "border-destructive")}>
-      <div className="text-2xl font-semibold">{n}</div>
-      <div className="text-xs opacity-80">{label}</div>
+    <div className={cn("rounded-lg border border-border bg-sidebar px-5 py-4", warn && n > 0 && "border-destructive")}>
+      <div className="text-4xl font-semibold tabular-nums leading-none">{n}</div>
+      <div className="mt-2 text-sm opacity-80">{label}</div>
     </div>
   );
 }
@@ -83,7 +83,7 @@ export function OverviewView({ board, full, ui, update, openTask }: ViewProps) {
   ];
   return (
     <div className="space-y-4 p-3">
-      <div className="flex flex-wrap gap-2.5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile n={o.total} label="tasks" />
         <Tile n={o.overdue.length} label="overdue" warn />
         <Tile n={o.stale.length} label={`not updated for ${o.staleDays}+ days`} warn />
@@ -102,9 +102,11 @@ export function OverviewView({ board, full, ui, update, openTask }: ViewProps) {
           slices={o.byTier.map((r) => ({ key: r.key, label: r.key === "none" ? "no tier" : r.key, count: r.count, color: r.key === "none" ? "var(--chart-muted)" : slot(/^T(\d+)$/.test(r.key) ? Number(r.key.slice(1)) : 7) }))}
         />
         <PersonBars title="Tasks per person" rows={charts.people} empty="No owners or assignees." />
-        <WeekBars title="Completed per week" weeks={charts.weeks} empty="No tasks completed in the last 12 weeks." />
       </div>
-      <ActivityHeatmap heat={charts.heat} />
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-0 flex-1 basis-[34rem]"><ActivityHeatmap heat={charts.heat} /></div>
+        <div className="w-full shrink-0 lg:w-[22rem]"><WeekBars title="Completed per week" weeks={charts.weeks} empty="No tasks completed in the last 12 weeks." /></div>
+      </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] items-start gap-4">
         {lists.map((l) => (
           <ItemList key={l.id} {...l} all={!!allMap[l.id]} onToggleAll={() => toggle(l.id)} openTask={openTask} />

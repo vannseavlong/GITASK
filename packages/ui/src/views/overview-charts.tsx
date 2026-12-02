@@ -188,7 +188,7 @@ export function WeekBars({ title, weeks, empty }: { title: string; weeks: WeekCo
   );
 }
 
-const GAP = 3, LEFT = 28, TOP = 16, RIGHT = 6, MONTH_W = 22, MIN_CELL = 9, MAX_CELL = 28;
+const GAP = 3, LEFT = 28, TOP = 16, RIGHT = 6, MONTH_W = 22, MIN_CELL = 9, MAX_CELL = 12; // GitHub-sized cells: the grid stays small and sits left, the card beside it holds the weekly chart
 
 /** The width of an element, kept up to date as it resizes (0 until measured). */
 function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {

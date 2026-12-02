@@ -190,3 +190,18 @@ test("sidebar and identity state fall back when storage is unavailable", async (
   assert.equal(readCollapsed(false), false, "a wide window starts expanded");
   assert.doesNotThrow(() => { writeMe("ann"); writeCollapsed(true); });
 });
+
+test("search shortcut: Cmd+K on a Mac, Ctrl+K elsewhere, no other combos", async () => {
+  const { isMac, isSearchShortcut, shortcutLabel } = await import("../../ui/src/lib/shortcut.ts");
+  const key = (o: object) => ({ key: "k", metaKey: false, ctrlKey: false, ...o });
+  assert.equal(isMac("MacIntel"), true);
+  assert.equal(isMac("Win32"), false);
+  assert.equal(shortcutLabel(true), "⌘K");
+  assert.equal(shortcutLabel(false), "Ctrl K");
+  assert.equal(isSearchShortcut(key({ metaKey: true }), true), true);
+  assert.equal(isSearchShortcut(key({ ctrlKey: true }), true), false, "Ctrl+K is not the Mac shortcut");
+  assert.equal(isSearchShortcut(key({ ctrlKey: true, key: "K" }), false), true);
+  assert.equal(isSearchShortcut(key({ metaKey: true }), false), false);
+  assert.equal(isSearchShortcut(key({ ctrlKey: true, shiftKey: true }), false), false);
+  assert.equal(isSearchShortcut(key({}), false), false, "plain k types a letter");
+});

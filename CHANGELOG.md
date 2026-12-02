@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ext] feat: Ext-ui-layout-polish
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-layout-polish.md
+- Branch/PR: `feat/ui-layout-polish`
+- What changed: Bigger Overview KPI tiles; Completed per week beside a smaller, GitHub-sized Activity grid; Home search under the greeting with Cmd+K / Ctrl+K; My tasks is a page of its own.
+
 ## 2026-12-02 · [Ext] feat: Ext-ui-app-shell
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ext-ui-app-shell.md
