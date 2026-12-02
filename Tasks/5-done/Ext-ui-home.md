@@ -6,7 +6,7 @@
 - **Tier:** T2 · new screen (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none (testing)
 - **Worktree:** `GITASK/GITASK-ui-home/` · **Branch:** `feat/ui-home`
-- **Started / updated:** 2026-11-30 / 2026-11-30
+- **Started / updated:** 2026-11-30 / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, design mockup (Home artboard), `Docs/architecture/ui.md`
 - **Depends on:** CLI-multi-project-server, Core-project-summary, Ext-ui-project-switcher
