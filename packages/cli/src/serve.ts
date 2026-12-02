@@ -249,7 +249,8 @@ export function startServer(o: ServeOptions): Promise<RunningServer> {
     }
     const live = out.filter((p) => !(p as { missing?: boolean }).missing) as { open: number; late: number; dueThisWeek: number; doneThisWeek: number }[];
     const sum = (k: "open" | "late" | "dueThisWeek" | "doneThisWeek") => live.reduce((n, p) => n + p[k], 0);
-    return { projects: out, totals: { projects: list.length, open: sum("open"), late: sum("late"), dueThisWeek: sum("dueThisWeek"), doneThisWeek: sum("doneThisWeek") } };
+    const owner = me || (list[0] ? await meFor(list[0]) : ""); // who "me" is: the chosen person, else the git user of the first project
+    return { projects: out, ...(owner ? { me: owner } : {}), totals: { projects: list.length, open: sum("open"), late: sum("late"), dueThisWeek: sum("dueThisWeek"), doneThisWeek: sum("doneThisWeek") } };
   }
   async function pushHome(force = false, only?: ServerResponse): Promise<void> {
     if (!multi || (!homeClients.size && !force)) return;

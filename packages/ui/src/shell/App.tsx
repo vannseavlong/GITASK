@@ -9,7 +9,7 @@ import { ViewTabs } from "./view-tabs.tsx";
 import { resolveOrder, sameOrder } from "@/lib/view-order.ts";
 import { FilterBar } from "./filter-bar.tsx";
 import { ProjectHeader } from "./project-header.tsx";
-import { MultiBar } from "./multi-bar.tsx";
+import { MultiShell } from "./multi-shell.tsx";
 import { HomePage } from "@/home/home-page.tsx";
 import { StatusBar } from "./status-bar.tsx";
 import { SprintStrip } from "./sprint-strip.tsx";
@@ -30,13 +30,14 @@ export function App({ host, initialView }: { host: Host; initialView: string }) 
   if (host.multi?.view === "home") {
     return (
       <TooltipProvider>
-        <div className="flex h-full flex-col">
+        <MultiShell multi={host.multi}>
           <HomePage multi={host.multi} />
-        </div>
+        </MultiShell>
       </TooltipProvider>
     );
   }
-  return <BoardApp host={host} initialView={initialView} />;
+  const board = <BoardApp host={host} initialView={initialView} />;
+  return host.multi ? <MultiShell multi={host.multi}>{board}</MultiShell> : board;
 }
 
 function BoardApp({ host, initialView }: { host: Host; initialView: string }) {
@@ -101,8 +102,7 @@ function BoardApp({ host, initialView }: { host: Host; initialView: string }) {
 
   return (
     <TooltipProvider>
-      <div className="flex h-full flex-col">
-        {host.multi && <MultiBar multi={host.multi} />}
+      <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto">
         <ProjectHeader project={raw?.project} host={host} autoOpen={!!raw && !!host.multi?.customize} />
         <Tabs
           value={view}

@@ -43,6 +43,8 @@ type Counted = Omit<Extract<ProjectSummary, { columns: unknown }>, "missing">;
 /** One project on Home: its summary, or just `missing`. */
 export type HomeProject = ({ id: string; name: string; path: string; order: number; missing?: false; localCover?: boolean } & Counted) | { id: string; name: string; path: string; order: number; missing: true };
 export interface HomeData {
+  /** Who "me" is for these numbers: the chosen person, else the git user of the first project. */
+  me?: string;
   projects: HomeProject[];
   totals: { projects: number; open: number; late: number; dueThisWeek: number; doneThisWeek: number };
 }

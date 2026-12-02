@@ -182,3 +182,11 @@ test("coverFileProblem and normalizeHex and coverSavedReply", () => {
   assert.equal(coverSavedReply({ type: "projectSaved", ok: true }), undefined);
   assert.equal(coverSavedReply(null), undefined);
 });
+
+test("sidebar and identity state fall back when storage is unavailable", async () => {
+  const { readCollapsed, readMe, writeCollapsed, writeMe } = await import("../../ui/src/lib/me.ts");
+  assert.equal(readMe(), "", "no storage: Auto");
+  assert.equal(readCollapsed(true), true, "a narrow window starts collapsed");
+  assert.equal(readCollapsed(false), false, "a wide window starts expanded");
+  assert.doesNotThrow(() => { writeMe("ann"); writeCollapsed(true); });
+});

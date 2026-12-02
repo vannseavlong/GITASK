@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-02 · [Ext] feat: Ext-ui-app-shell
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ext-ui-app-shell.md
+- Branch/PR: `feat/ui-app-shell`
+- What changed: In `gitask open`, one collapsible sidebar (logo, Home, My tasks, projects, owner) stays on Home and every board; Home's identity picker uses the Select component; Home data carries `me`.
+
 ## 2026-11-30 · [Ops] feat: Ops-docs-open
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ops-docs-open.md
