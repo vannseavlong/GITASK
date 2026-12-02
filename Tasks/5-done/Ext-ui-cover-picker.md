@@ -6,7 +6,7 @@
 - **Tier:** T2 · shared dialog, new message in both hosts (auto picker, see `PIPELINE.md`)
 - **Claimed by:** none (testing)
 - **Worktree:** `GITASK/GITASK-ui-cover-picker/` · **Branch:** `feat/ui-cover-picker`
-- **Started / updated:** 2026-11-30 / 2026-11-30
+- **Started / updated:** 2026-11-30 / 2026-12-02
 - **Due:**
 - **Docs:** `Tasks/_plans/Ext-open-window-multi-project.md`, `Docs/architecture/ui.md`
 - **Depends on:** Core-project-cover, CLI-multi-project-server
