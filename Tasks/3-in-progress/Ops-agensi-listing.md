@@ -36,12 +36,12 @@ List a free, standalone skill on Agensi.io that teaches any AI agent the `Tasks/
 - Updates go through review again; bump the repo version first, then upload.
 
 ## Gates (T3)
-- [ ] G1 scope
+- [x] G1 scope: branch diff is only `skills/kanban-tasks/SKILL.md` (`git diff --stat main...feat/agensi-listing`)
 - Skipped G2: no code, markdown skill files only
 - Skipped G3: no code to test; the install test in G4 covers it
-- [ ] G4 run it: install the skill in a clean agent and repo
-- [ ] G5 code review: fresh agent reads the skill cold
-- [ ] G6 security: skill contains no secrets, no network or shell instructions beyond `git`, passes Agensi's 8-point scan
+- [ ] G4 run it: commands run in throwaway git repos and pass (create, move, uncommitted-file fallback); still to do: install in a clean Claude Code project and move a task
+- [x] G5 code review: fresh agent read the skill cold; 3 important and 6 minor findings fixed in d64c58e, commands re-run
+- [x] G6 security: fresh agent found no secrets, network, env reads or obfuscation; scan-trigger command names removed. Agensi's own scan runs on upload and is not yet run
 - [ ] G7 docs sync
 - [ ] G8 PR message
 - [ ] G9 human review
