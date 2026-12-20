@@ -24,7 +24,7 @@ Tasks/
 
 - Status folders start with a number so they sort in workflow order. Use the folders the repo already has; do not rename them.
 - Folders that start with `_` are not statuses. `_TEMPLATE.md` is the copy source for new tasks; if it is missing, use the "Task file" block below as the template.
-- If `Tasks/` does not exist, ask the user before creating it. If they agree, create the six folders with a `.gitkeep` in each plus `_TEMPLATE.md`, commit them, and tell the user what you created.
+- If `Tasks/` does not exist, ask the user before creating it. If they agree, create the six status folders with a `.gitkeep` in each, plus `_TEMPLATE.md` (the "Task file" block below with the example values replaced by placeholders such as `<title>`). Commit them with `task(board): create Tasks folders and template` and tell the user what you created. Create `_inbox/` or `_plans/` only when you need them.
 
 ## Task file
 
@@ -49,8 +49,9 @@ One or two lines on what this delivers.
 
 - The first `# ` line is the title and matches the file name.
 - Lines of the form `- **Key:** value` above the first `##` are the fields. Keep them there.
-- For a name, use `git config user.name` or the name the user gave you.
-- `Touches` lists the paths the task will change. It is how you spot two tasks that would collide.
+- For a name, use `git config user.name` or the name the user gave you. `Owner` and `Claimed by` are usually the same person.
+- Fill `Goal` from the user's own words. Write a "Done when" check only if the user gave one or it follows directly from the goal; never invent checks.
+- `Touches` lists the paths the task will change. It is how you spot two tasks that would collide. Write `none` if you do not know yet.
 - Optional `## Sub-tasks` section: one checkbox per line, `- [ ] text`.
 
 ## Do this
@@ -70,7 +71,7 @@ git commit -m "task(Web-login-page): create in todo" -- Tasks/2-todo/Web-login-p
 **Move a task** (the file is already committed)
 ```bash
 git mv Tasks/2-todo/Web-login-page.md Tasks/3-in-progress/Web-login-page.md
-# edit the file: set the second date in "Started / updated" to today
+# edit the file: set the second date in "Started / updated" to today (leave the first date alone)
 git add Tasks/3-in-progress/Web-login-page.md
 git commit -m "task(Web-login-page): todo to in-progress" -- Tasks/2-todo/Web-login-page.md Tasks/3-in-progress/Web-login-page.md
 ```
@@ -78,9 +79,10 @@ The paths after `--` are the pathspec. Give **both the old and the new path**: t
 
 If the file was never committed, `git mv` fails with "not under version control". In that case use `mv`, then `git add` the new path and commit only the new path. If a file already exists at the destination, stop and ask; never overwrite it. Quote any path that contains a space.
 
-**Claim a task:** read `Claimed by` from the latest version of the file (fetch or pull first if the repo has a remote). If it names someone, stop and ask. If it says `none`, write your name and the date, commit that file straight away, then read the file again to confirm your name is still there. Set it back to `none` when you finish or stop.
+**Claim a task:** read `Claimed by` from the latest version of the file (fetch or pull first if the repo has a remote). If it names someone, stop and ask. If it says `none`, write your name and the date (for example `Sam, 2026-10-17`), commit that file straight away with `task(<name>): claim`, then read the file again to confirm your name is still there. Skip the fetch or pull if the repo has no remote. If you are asked to claim and move in one go, make two commits: the claim first, then the move. Set `Claimed by` back to `none` when you finish or stop, and commit that too (it can go in the commit that moves the task to done).
+Because the commit command names the file path, committing a tracked file also picks up your edit to it; a separate `git add` is only needed for files git does not know yet.
 
-**Close a task:** tick a "Done when" box only for a check you actually ran. If a check cannot be run, leave it unticked and tell the user. Then move the file to `5-done/` and commit. Move it to `6-deploy/` only after the user confirms the change is live.
+**Close a task:** tick a "Done when" box only for a check you actually ran. If a check cannot be run, leave it unticked and tell the user. If boxes are left unticked, tell the user and ask whether to move the task to `5-done/` anyway or keep it in `4-testing/`. Then move the file, release the claim, and commit. Move it to `6-deploy/` only after the user confirms the change is live.
 
 ## Rules
 - Stage and commit only the task file paths you changed. Never stage or commit the whole working tree, and never discard or set aside other people's uncommitted work to make a move easier.
