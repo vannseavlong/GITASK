@@ -3,7 +3,7 @@
 - **Repo:** GITASK
 - **Owner:** SNLRLONG
 - **Tier:** T3 · publishes to an external marketplace (store release) and needs a payout and identity setup; the skill files themselves are markdown only
-- **Claimed by:** Claude session, 2026-12-20
+- **Claimed by:** none
 - **Worktree:** `GITASK/GITASK-agensi-listing/` · **Branch:** `feat/agensi-listing`
 - **Started / updated:** 2026-12-20 / 2026-12-20
 - **Due:** none
@@ -44,8 +44,8 @@ List a free, standalone skill on Agensi.io that teaches any AI agent the `Tasks/
 - [x] G6 security: fresh agent found no secrets, network, env reads or obfuscation; scan-trigger command names removed. Agensi's own 8-point scan then passed on 2026-12-20
 - [x] G7 docs sync: README links the skill and the Agensi listing; no behaviour or API doc changes
 - [x] G8 PR message: branch commits are one-line conventional commits with no attribution; PR text to be written when the PR is opened
-- [ ] G9 human review
-- [ ] G10 release plan (draft, needs owner approval):
+- [x] G9 human review: owner told the agent to merge and push on 2026-12-20
+- [x] G10 release plan (approved by the owner's instruction to merge, 2026-12-20):
   - Uploaded: `kanban-tasks` v1.0 from `dist/kanban-tasks.zip`, free. Already live at https://www.agensi.io/skills/kanban-tasks (scan passed 2026-12-20).
   - Approver: owner. Agensi reviews every update again, so a new version means: bump in the repo, rebuild the zip, upload, wait for review.
   - Rollback: delete or unpublish the listing in Agensi Creator Studio, then remove the README line. Old buyers keep nothing: skills load through Agensi, so unpublishing stops new use.
@@ -58,4 +58,4 @@ List a free, standalone skill on Agensi.io that teaches any AI agent the `Tasks/
 - [x] README links to the listing
 - [x] Payout path: not needed for a free skill. Agensi says Cambodia is unconfirmed (Zoneless, USDC on Solana). Test it before any paid skill.
 - [x] Root `CHANGELOG.md` entry added (`[Ops]`)
-- [ ] Worktree and branch removed after merge
+- [x] Worktree and branch removed after merge
