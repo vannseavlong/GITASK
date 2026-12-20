@@ -2,6 +2,12 @@
 
 Merges to `main` across all projects, newest first. Tags: `[Core]`/`[CLI]`/`[Ext]`/`[Ops]`. Format and rules: `Tasks/README.md`.
 
+## 2026-12-20 · [Ops] feat: Ops-agensi-listing
+- Owner: SNLRLONG
+- Task: Tasks/5-done/Ops-agensi-listing.md
+- Branch/PR: `feat/agensi-listing`
+- What changed: New free standalone agent skill `skills/kanban-tasks` that teaches any agent the `Tasks/` folder convention (create, claim, move by pathspec commit, close). Listed on Agensi (https://www.agensi.io/skills/kanban-tasks, scan passed) and linked from the README.
+
 ## 2026-12-02 · [Ops] docs: Ops-web-landing-open
 - Owner: SNLRLONG
 - Task: Tasks/5-done/Ops-web-landing-open.md

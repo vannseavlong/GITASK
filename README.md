@@ -6,6 +6,8 @@ Website and docs: [gitask-me.web.app](https://gitask-me.web.app).
 
 Built for workspaces installed from [My-Agent-SetUp](https://github.com/vannseavlong/Agent-SetUp), so humans and coding agents share one board.
 
+The `Tasks/` convention also ships as a free agent skill, [`skills/kanban-tasks`](skills/kanban-tasks/SKILL.md), listed on [Agensi](https://www.agensi.io/skills/kanban-tasks) for Claude Code, Cursor, Copilot and other agents.
+
 ## Packages
 
 | Package | What |
