@@ -42,16 +42,20 @@ List a free, standalone skill on Agensi.io that teaches any AI agent the `Tasks/
 - [x] G4 run it: installed the zip in a clean repo; a fresh agent set up the board, created, claimed, moved and closed a task correctly. Its 13 notes were wording gaps, fixed in 5889db7 (wording only, commands unchanged)
 - [x] G5 code review: fresh agent read the skill cold; 3 important and 6 minor findings fixed in d64c58e, commands re-run
 - [x] G6 security: fresh agent found no secrets, network, env reads or obfuscation; scan-trigger command names removed. Agensi's own scan runs on upload and is not yet run
-- [ ] G7 docs sync
-- [ ] G8 PR message
+- [x] G7 docs sync: README links the skill and the Agensi listing; no behaviour or API doc changes
+- [x] G8 PR message: branch commits are one-line conventional commits with no attribution; PR text to be written when the PR is opened
 - [ ] G9 human review
-- [ ] G10 release plan: what is uploaded, who approves the upload, how to take the listing down
-- [ ] G11 changelog
+- [ ] G10 release plan (draft, needs owner approval):
+  - Uploaded: `kanban-tasks` v1.0 from `dist/kanban-tasks.zip`, free. Already live at https://www.agensi.io/skills/kanban-tasks (scan passed 2026-12-20).
+  - Approver: owner. Agensi reviews every update again, so a new version means: bump in the repo, rebuild the zip, upload, wait for review.
+  - Rollback: delete or unpublish the listing in Agensi Creator Studio, then remove the README line. Old buyers keep nothing: skills load through Agensi, so unpublishing stops new use.
+  - Monitor: the dashboard for scan or review messages, and Agensi's email.
+- [x] G11 changelog: entry added in 02a524b
 
 ## Done when
-- [ ] Skill source is committed in this repo and the zip matches it
-- [ ] Listing is live on Agensi and the install test passed
-- [ ] README links to the listing
-- [ ] Payout path confirmed for Cambodia, or the blocker is written here
-- [ ] Root `CHANGELOG.md` entry added (`[Ops]`)
+- [x] Skill source is committed in this repo and the zip matches it
+- [x] Listing is live on Agensi and the install test passed
+- [x] README links to the listing
+- [x] Payout path: not needed for a free skill. Agensi says Cambodia is unconfirmed (Zoneless, USDC on Solana). Test it before any paid skill.
+- [x] Root `CHANGELOG.md` entry added (`[Ops]`)
 - [ ] Worktree and branch removed after merge
