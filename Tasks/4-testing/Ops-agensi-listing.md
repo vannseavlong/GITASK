@@ -41,7 +41,7 @@ List a free, standalone skill on Agensi.io that teaches any AI agent the `Tasks/
 - Skipped G3: no code to test; the install test in G4 covers it
 - [x] G4 run it: installed the zip in a clean repo; a fresh agent set up the board, created, claimed, moved and closed a task correctly. Its 13 notes were wording gaps, fixed in 5889db7 (wording only, commands unchanged)
 - [x] G5 code review: fresh agent read the skill cold; 3 important and 6 minor findings fixed in d64c58e, commands re-run
-- [x] G6 security: fresh agent found no secrets, network, env reads or obfuscation; scan-trigger command names removed. Agensi's own scan runs on upload and is not yet run
+- [x] G6 security: fresh agent found no secrets, network, env reads or obfuscation; scan-trigger command names removed. Agensi's own 8-point scan then passed on 2026-12-20
 - [x] G7 docs sync: README links the skill and the Agensi listing; no behaviour or API doc changes
 - [x] G8 PR message: branch commits are one-line conventional commits with no attribution; PR text to be written when the PR is opened
 - [ ] G9 human review
