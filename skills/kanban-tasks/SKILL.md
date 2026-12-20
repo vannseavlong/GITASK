@@ -9,8 +9,8 @@ The board is a folder. One Markdown file per task. The folder the file sits in i
 
 ## What this skill does
 1. **Reads the board:** lists each status folder and what is in it, so you can say what is in progress or waiting.
-2. **Creates a task:** copies the template into the right folder as one file with the fields filled in.
-3. **Moves a task between statuses:** `git mv` to the next folder, update the date, commit only that file.
+2. **Creates a task:** writes one task file from the template into the right folder and commits it.
+3. **Moves a task between statuses:** moves the file to the next folder, updates the date, commits only that move.
 4. **Claims and releases a task,** so two agents never work on the same file.
 5. **Closes a task:** checks the "Done when" boxes, moves it to done and leaves a clear commit.
 
@@ -23,12 +23,12 @@ Tasks/
 ```
 
 - Status folders start with a number so they sort in workflow order. Use the folders the repo already has; do not rename them.
-- Folders that start with `_` are not statuses. `_TEMPLATE.md` is the copy source for new tasks.
-- If `Tasks/` does not exist, create the six folders above with a `.gitkeep` in each and a `_TEMPLATE.md`, then tell the user what you created.
+- Folders that start with `_` are not statuses. `_TEMPLATE.md` is the copy source for new tasks; if it is missing, use the "Task file" block below as the template.
+- If `Tasks/` does not exist, ask the user before creating it. If they agree, create the six folders with a `.gitkeep` in each plus `_TEMPLATE.md`, commit them, and tell the user what you created.
 
 ## Task file
 
-File name: `<Prefix>-<short-name>.md`, for example `Web-login-page.md`. The prefix is the area (for example `Web`, `API`, `Ops`); use the prefixes already in the folder.
+File name: `<Prefix>-<short-name>.md`, for example `Web-login-page.md`. The prefix is the area (for example `Web`, `API`, `Ops`); use the prefixes already in the folder. Use letters, numbers and hyphens only, no spaces.
 
 ```markdown
 # Web-login-page
@@ -49,39 +49,47 @@ One or two lines on what this delivers.
 
 - The first `# ` line is the title and matches the file name.
 - Lines of the form `- **Key:** value` above the first `##` are the fields. Keep them there.
+- For a name, use `git config user.name` or the name the user gave you.
 - `Touches` lists the paths the task will change. It is how you spot two tasks that would collide.
 - Optional `## Sub-tasks` section: one checkbox per line, `- [ ] text`.
 
 ## Do this
 
-**See the board**
+**See the board** (skip this if `Tasks/` does not exist)
 ```bash
 for d in Tasks/[0-9]*/; do echo "== $d"; ls "$d"; done
+grep -H "Claimed by" Tasks/3-in-progress/*.md
 ```
 
-**Create a task:** copy `Tasks/_TEMPLATE.md` to the right folder (usually `2-todo/` when it is decided, `1-backlog/` when it is only an idea), fill in the title, Owner, dates and Goal. Commit that file only.
+**Create a task:** write the file into `2-todo/` when it is decided, `1-backlog/` when it is only an idea. A new file is not known to git yet, so add it first:
+```bash
+git add Tasks/2-todo/Web-login-page.md
+git commit -m "task(Web-login-page): create in todo" -- Tasks/2-todo/Web-login-page.md
+```
 
-**Move a task**
+**Move a task** (the file is already committed)
 ```bash
 git mv Tasks/2-todo/Web-login-page.md Tasks/3-in-progress/Web-login-page.md
 # edit the file: set the second date in "Started / updated" to today
 git add Tasks/3-in-progress/Web-login-page.md
-git commit -m "task(Web-login-page): todo → in-progress" -- Tasks/2-todo/Web-login-page.md Tasks/3-in-progress/Web-login-page.md
+git commit -m "task(Web-login-page): todo to in-progress" -- Tasks/2-todo/Web-login-page.md Tasks/3-in-progress/Web-login-page.md
 ```
 The paths after `--` are the pathspec. Give **both the old and the new path**: that commits the move as one rename and leaves anything else that is staged untouched. With only the new path, the old file's deletion stays staged and uncommitted.
 
-**Claim a task:** before touching it, read `Claimed by`. If it names someone, stop and ask. If `none`, write your name and the date, then commit that file. Set it back to `none` when you finish or stop.
+If the file was never committed, `git mv` fails with "not under version control". In that case use `mv`, then `git add` the new path and commit only the new path. If a file already exists at the destination, stop and ask; never overwrite it. Quote any path that contains a space.
 
-**Close a task:** tick the "Done when" boxes only for checks you actually ran, move the file to `5-done/`, commit. Move to `6-deploy/` only when the change is live.
+**Claim a task:** read `Claimed by` from the latest version of the file (fetch or pull first if the repo has a remote). If it names someone, stop and ask. If it says `none`, write your name and the date, commit that file straight away, then read the file again to confirm your name is still there. Set it back to `none` when you finish or stop.
+
+**Close a task:** tick a "Done when" box only for a check you actually ran. If a check cannot be run, leave it unticked and tell the user. Then move the file to `5-done/` and commit. Move it to `6-deploy/` only after the user confirms the change is live.
 
 ## Rules
-- **Never `git add -A`, `git commit -a`, `git stash` or `git reset --hard`** when moving tasks. Stage and commit the specific file path so you never sweep up someone else's work.
+- Stage and commit only the task file paths you changed. Never stage or commit the whole working tree, and never discard or set aside other people's uncommitted work to make a move easier.
 - **One task, one claimant.** Never edit a task that is claimed by someone else.
-- **One commit per move.** Message form: `task(<name>): <from> → <to>`. One line, imperative, no body.
+- **One commit per move.** Message form: `task(<name>): <from> to <to>`, one line, no body.
 - **The folder is the truth.** Do not add a `Status:` field; if the folder and a field disagree, the folder wins.
 - **Do not invent folders or fields** the repo does not already use. Ask first if the user wants a new status.
 - Do not edit another task's file to "help". Leave a short note in `Tasks/_inbox/<other-task>/` instead.
 
 ## When it does not fit
 - A big or vague feature should be broken into several task files first: one task is about one to two days of work and one reviewable change.
-- If the repo has its own rules for tasks (for example an `AGENTS.md`), follow those and use this skill only for the mechanics above.
+- If the repo has its own rules for tasks (for example an `AGENTS.md`) and they conflict with this skill, follow the repo's rules and use this skill only for the mechanics above.
